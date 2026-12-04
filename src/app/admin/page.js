@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { ADMIN_SESSION_COOKIE, getAdminSessionUsername, hasValidAdminSession, isAdminAuthConfigured } from "../../lib/admin-auth";
 import AdminDashboard from "./admin-dashboard";
 import AdminLogin from "./admin-login";
+import "../sales/sales.css";
 import "./admin.css";
 
 export const metadata = {

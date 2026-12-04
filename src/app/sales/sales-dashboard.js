@@ -11,6 +11,7 @@ const quantityFormatter = new Intl.NumberFormat("en-GH");
 const paymentLabels = { cash: "Cash", mobile_money: "Mobile Money", card: "Card" };
 const orderPaymentLabels = { paystack: "Paystack", momo: "Mobile Money", cash: "Cash", card: "Card" };
 const orderStatusLabels = {
+  awaiting_momo_payment: "Awaiting Mobile Money payment",
   payment_review: "Awaiting processing",
   processing: "Processing",
   shipped: "Shipped",
@@ -104,7 +105,7 @@ function SaleReceipt({ sale, onClose, onPrint }) {
   </section>;
 }
 
-export default function SalesDashboard({ username, showAdminReturn = false, readOnly = false }) {
+export default function SalesDashboard({ username, showAdminReturn = false, readOnly = false, embedded = false }) {
   const router = useRouter();
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -240,11 +241,13 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
     }
   }
 
-  return <main className="sales-shell">
-    <header className="sales-header">
+  const Shell = embedded ? "div" : "main";
+
+  return <Shell className={`sales-shell${embedded ? " sales-shell-embedded" : ""}`}>
+    {!embedded && <header className="sales-header">
       <Link href="/" aria-label="Virtuous Matess Ventures home"><BrandWordmark /></Link>
       <div className="sales-header-right">{showAdminReturn && <Link className="sales-admin-return" href="/admin"><span aria-hidden="true">←</span> Admin dashboard</Link>}<span className="sales-online-indicator"><i />{readOnly ? "Admin monitor" : "Sales desk"}</span><span className="sales-user">{readOnly ? "Read-only" : username}</span>{!readOnly && <button type="button" className="sales-sign-out" onClick={signOut}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg><span>Sign out</span></button>}</div>
-    </header>
+    </header>}
 
     <section className="sales-metrics" aria-label="Today's sales summary">
       <article><span>Today’s revenue</span><strong>{dashboard ? money.format(dashboard.today.revenue) : "—"}</strong><small>In-store sales recorded today</small></article>
@@ -260,7 +263,7 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
     <section className="sales-orders-panel" aria-labelledby="sales-orders-heading">
       <div className="sales-section-heading"><div><p className="sales-eyebrow">Online checkout</p><h2 id="sales-orders-heading">Customer orders</h2></div><span className="sales-history-refresh">Live updates every 10 seconds</span></div>
       {dashboard?.onlineOrders.length ? <div className="sales-orders-grid">{dashboard.onlineOrders.map((order) => <OnlineOrderCard key={order.id} order={order} />)}</div>
-        : <div className="sales-orders-empty">{loading ? "Loading customer orders…" : "No customer orders yet. Newly paid online orders will appear here."}</div>}
+        : <div className="sales-orders-empty">{loading ? "Loading customer orders…" : "No customer orders yet. New orders will appear here when customers place them."}</div>}
     </section>
 
     <section className={`sales-workspace${readOnly ? " sales-workspace-readonly" : ""}`} aria-label="Point of sale">
@@ -308,5 +311,5 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
       {dashboard?.recentSales.length ? <div className="sales-history-table-wrap"><table className="sales-history-table"><thead><tr><th>Receipt</th><th>Items</th><th>Payment</th><th>Recorded by</th><th>Time</th><th className="sales-table-amount">Total</th>{!readOnly && <th>Action</th>}</tr></thead><tbody>{dashboard.recentSales.map((sale) => <tr key={sale.id}><td><span className="sales-receipt-id">#{sale.id.slice(0, 8).toUpperCase()}</span></td><td>{sale.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</td><td>{paymentLabels[sale.payment_method] || sale.payment_method}</td><td>{sale.salesperson}</td><td>{formatSaleTime(sale.created_at)}</td><td className="sales-table-amount">{money.format(sale.subtotal)}</td>{!readOnly && <td><button className="sales-history-receipt-button" type="button" onClick={() => { setCompletedSale(sale); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Issue receipt</button></td>}</tr>)}</tbody></table></div>
         : <div className="sales-history-empty">{loading ? "Loading recent sales…" : "No in-store sales have been recorded yet."}</div>}
     </section>
-  </main>;
+  </Shell>;
 }

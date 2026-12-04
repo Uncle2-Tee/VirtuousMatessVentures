@@ -1,11 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, hasValidAdminSession } from "../../../../lib/admin-auth";
+import { restoreReservedProductStock } from "../../../../lib/inventory";
 import { prisma } from "../../../../lib/prisma";
 
 export const runtime = "nodejs";
 
-const orderStatuses = new Set(["awaiting_payment", "payment_review", "processing", "shipped", "delivered", "cancelled"]);
+const orderStatuses = new Set(["awaiting_payment", "awaiting_momo_payment", "payment_review", "processing", "shipped", "delivered", "cancelled"]);
 
 async function requireAdmin() {
   const cookieStore = await cookies();
@@ -55,7 +56,26 @@ export async function PATCH(request) {
   }
 
   try {
-    const order = await prisma.order.update({ where: { id: orderId }, data: { status } });
+    const order = await prisma.$transaction(async (database) => {
+      const current = await database.order.findUnique({
+        where: { id: orderId },
+        select: { status: true, items: true },
+      });
+      if (!current) return null;
+
+      if (current.status === "awaiting_momo_payment" && status === "cancelled") {
+        const updated = await database.order.updateMany({
+          where: { id: orderId, status: "awaiting_momo_payment" },
+          data: { status },
+        });
+        if (updated.count === 0) return database.order.findUnique({ where: { id: orderId } });
+        await restoreReservedProductStock(database, current.items);
+        return database.order.findUnique({ where: { id: orderId } });
+      }
+
+      return database.order.update({ where: { id: orderId }, data: { status } });
+    });
+    if (!order) return NextResponse.json({ error: "Order was not found." }, { status: 404 });
     return NextResponse.json({ order: orderToApi(order) });
   } catch (error) {
     if (error.code === "P2025") return NextResponse.json({ error: "Order was not found." }, { status: 404 });

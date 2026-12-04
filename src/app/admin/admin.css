@@ -896,3 +896,266 @@
   .dashboard-header .dashboard-header-actions>.dashboard-password-toggle,
   .dashboard-header .dashboard-header-actions>button:last-child { display:none; }
 }
+
+.dashboard-shell.admin-dashboard-layout {
+  display:grid;
+  grid-template-columns:264px minmax(0,1fr);
+  min-height:100vh;
+  padding:0;
+  background:var(--atelier-gradient-surface);
+}
+.admin-sidebar {
+  position:sticky;
+  top:0;
+  z-index:30;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  padding:28px 19px 20px;
+  border-right:1px solid var(--atelier-line);
+  background:linear-gradient(180deg,#fffdf9 0%,#f8f2e7 100%);
+}
+.admin-sidebar-brand {
+  min-height:82px;
+  display:flex;
+  align-items:flex-start;
+  padding:0 12px 19px;
+  border-bottom:1px solid var(--atelier-line);
+  color:var(--atelier-ink);
+}
+.admin-sidebar-brand .atelier-brand.brand-mark .brand-word { font-size:26px; }
+.admin-sidebar-nav {
+  display:grid;
+  margin-top:17px;
+}
+.admin-sidebar-nav button {
+  min-height:57px;
+  display:flex;
+  align-items:center;
+  padding:0 13px;
+  border:0;
+  border-bottom:1px solid rgba(17,17,17,.09);
+  border-radius:0;
+  background:transparent;
+  color:#524a43;
+  font:600 12px/1.3 Arial,Helvetica,sans-serif;
+  text-align:left;
+  cursor:pointer;
+  transition:background .16s ease,color .16s ease;
+}
+.admin-sidebar-nav button:hover {
+  background:rgba(249,115,22,.08);
+  color:var(--atelier-orange-dark);
+}
+.admin-sidebar-nav button.is-active {
+  border-left:3px solid var(--atelier-orange);
+  background:rgba(249,115,22,.13);
+  color:#7c2d12;
+  font-weight:700;
+}
+.admin-sidebar-nav button:focus-visible,
+.admin-sidebar-signout:focus-visible,
+.admin-mobile-menu-button:focus-visible {
+  outline:2px solid rgba(249,115,22,.62);
+  outline-offset:2px;
+}
+.admin-sidebar-footer {
+  display:grid;
+  gap:12px;
+  margin-top:auto;
+  padding:17px 5px 0;
+  border-top:1px solid var(--atelier-line);
+}
+.admin-sidebar-user {
+  overflow:hidden;
+  color:var(--atelier-muted);
+  font-size:10px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.admin-sidebar-signout {
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  border:1px solid #a34a34;
+  background:#a34a34;
+  color:#fff;
+  font:700 11px/1 Arial,Helvetica,sans-serif;
+  letter-spacing:.04em;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease;
+}
+.admin-sidebar-signout svg { width:17px; height:17px; }
+.admin-sidebar-signout:hover { border-color:#873b2a; background:#873b2a; }
+.admin-main {
+  min-width:0;
+  min-height:100vh;
+  padding:32px clamp(20px,3.5vw,52px) 48px;
+}
+.admin-page-header {
+  display:none;
+}
+.admin-mobile-menu-button {
+  width:42px;
+  height:42px;
+  display:none;
+  flex:none;
+  place-items:center;
+  padding:0;
+  border:1px solid var(--atelier-line);
+  background:var(--atelier-gradient-card);
+  color:var(--atelier-ink);
+  cursor:pointer;
+}
+.admin-mobile-menu-button svg { width:20px; height:20px; }
+.admin-dashboard-layout .database-warning {
+  max-width:1160px;
+  margin:0 auto 18px;
+}
+.admin-dashboard-layout .dashboard-overview-grid {
+  width:100%;
+  max-width:1160px;
+  margin:0 auto 24px;
+  padding:0;
+}
+.admin-dashboard-layout .dashboard-overview-left { min-width:0; }
+.admin-dashboard-layout .dashboard-grid {
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0;
+}
+.admin-dashboard-layout .catalog-form,
+.admin-dashboard-layout .catalog-panel { min-width:0; }
+.admin-dashboard-layout .catalog-panel { margin:0; }
+.admin-dashboard-layout .dashboard-overview-left[hidden],
+.admin-dashboard-layout .catalog-panel[hidden],
+.admin-dashboard-layout .panel-heading[hidden],
+.admin-dashboard-layout .category-create-form[hidden],
+.admin-dashboard-layout .category-management[hidden],
+.admin-dashboard-layout .catalog-dropdown[hidden] {
+  display:none !important;
+}
+.admin-content-add-products { grid-template-columns:minmax(0,1fr); }
+.admin-content-manage-products,
+.admin-content-manage-categories { grid-template-columns:minmax(0,1fr); }
+.admin-content-manage-products .catalog-panel,
+.admin-content-manage-categories .catalog-panel { grid-column:1; }
+.admin-dashboard-layout .admin-password-panel {
+  width:100%;
+  max-width:1096px;
+  margin:0 auto;
+}
+.admin-dashboard-layout .catalog-size-prices {
+  min-width:0;
+  display:grid;
+  align-content:start;
+  gap:7px;
+}
+.admin-dashboard-layout .catalog-size-prices>span,
+.catalog-size-price-editor {
+  color:#6b617e;
+  font-size:8px;
+  font-weight:600;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.catalog-size-price-editor {
+  display:grid;
+  gap:5px;
+}
+.catalog-size-price-editor input {
+  width:100%;
+  min-width:0;
+  height:34px;
+  padding:7px 8px;
+  border:1px solid var(--atelier-line);
+  border-radius:6px;
+  background:#fff;
+  color:var(--atelier-ink);
+  font-size:11px;
+  letter-spacing:0;
+}
+.catalog-size-price-editor input:focus {
+  border-color:var(--atelier-orange);
+  outline:2px solid rgba(249,115,22,.18);
+  outline-offset:1px;
+}
+.admin-sidebar-backdrop { display:none; }
+.sales-shell-embedded {
+  min-height:0;
+  width:100%;
+  padding:0 0 24px;
+  background:transparent;
+}
+.sales-shell-embedded .sales-metrics,
+.sales-shell-embedded .sales-orders-panel,
+.sales-shell-embedded .sales-workspace,
+.sales-shell-embedded .sales-history-panel {
+  width:100%;
+  max-width:none;
+  padding-right:0;
+  padding-left:0;
+}
+.sales-shell-embedded .sales-metrics { margin-top:0; }
+
+@media (max-width:780px) {
+  .dashboard-shell.admin-dashboard-layout { display:block; }
+  .admin-sidebar {
+    position:fixed;
+    top:0;
+    left:0;
+    z-index:120;
+    width:min(300px,86vw);
+    height:100dvh;
+    transform:translateX(-102%);
+    transition:transform .2s ease;
+    box-shadow:none;
+  }
+  .admin-sidebar.is-open {
+    transform:translateX(0);
+    box-shadow:12px 0 32px rgba(17,17,17,.18);
+  }
+  .admin-sidebar-backdrop {
+    position:fixed;
+    inset:0;
+    z-index:110;
+    display:block;
+    border:0;
+    border-radius:0;
+    background:rgba(17,17,17,.42);
+  }
+  .admin-main {
+    min-height:100dvh;
+    padding:0 16px 34px;
+  }
+  .admin-page-header {
+    position:sticky;
+    top:0;
+    z-index:40;
+    min-height:68px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    margin-bottom:18px;
+    background:rgba(255,253,249,.95);
+    -webkit-backdrop-filter:blur(12px);
+    backdrop-filter:blur(12px);
+  }
+  .admin-mobile-menu-button { display:grid; }
+  .admin-dashboard-layout .catalog-form,
+  .admin-dashboard-layout .catalog-panel { padding:18px; }
+  .admin-dashboard-layout .admin-password-panel { margin:0; padding:22px 18px; }
+  .admin-dashboard-layout .catalog-item .catalog-save-button { justify-self:stretch; }
+  .sales-shell-embedded .sales-metrics,
+  .sales-shell-embedded .sales-orders-panel,
+  .sales-shell-embedded .sales-workspace,
+  .sales-shell-embedded .sales-history-panel { padding-right:0; padding-left:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .admin-sidebar,
+  .admin-sidebar-nav button,
+  .admin-sidebar-signout { transition:none; }
+}

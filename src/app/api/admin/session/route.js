@@ -6,6 +6,7 @@ import {
   isAdminAuthConfigured,
   credentialsMatch,
 } from "../../../../lib/admin-auth";
+import { isTransientDatabaseError } from "../../../../lib/database-retry";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,12 @@ export async function POST(request) {
     return response;
   } catch (error) {
     console.error("Could not verify admin credentials:", error);
+    if (isTransientDatabaseError(error)) {
+      return NextResponse.json({ error: "Admin sign-in cannot reach the database right now. Please try again shortly." }, { status: 503 });
+    }
+    if (error?.code === "P2021" || error?.code === "P2022") {
+      return NextResponse.json({ error: "Admin sign-in is unavailable because the database schema is out of date." }, { status: 503 });
+    }
     return NextResponse.json({ error: "Admin sign-in is temporarily unavailable." }, { status: 503 });
   }
 }

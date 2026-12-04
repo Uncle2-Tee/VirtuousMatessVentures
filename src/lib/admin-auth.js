@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { hashPassword, verifyPassword } from "./customer-auth";
+import { withDatabaseRetry } from "./database-retry";
 import { prisma } from "./prisma";
 
 export const ADMIN_SESSION_COOKIE = "sabbybestcollection_admin_session";
@@ -30,7 +31,7 @@ export async function credentialsMatch(username, password) {
   if (!configuredUsername || typeof username !== "string" || typeof password !== "string") return false;
   if (!signaturesMatch(configuredUsername, username.trim().toLowerCase())) return false;
 
-  const credential = await prisma.adminCredential.findUnique({ where: { id: ADMIN_CREDENTIAL_ID } });
+  const credential = await withDatabaseRetry(() => prisma.adminCredential.findUnique({ where: { id: ADMIN_CREDENTIAL_ID } }));
   if (credential) return verifyPassword(password, credential.passwordHash);
 
   const configuredPassword = process.env.ADMIN_PASSWORD;
@@ -54,10 +55,10 @@ export async function createAdminSession() {
   const secret = sessionSecret();
   const username = process.env.ADMIN_USERNAME?.trim();
   if (!secret || !username) return null;
-  const credential = await prisma.adminCredential.findUnique({
+  const credential = await withDatabaseRetry(() => prisma.adminCredential.findUnique({
     where: { id: ADMIN_CREDENTIAL_ID },
     select: { sessionVersion: true },
-  });
+  }));
   const expiresAt = Date.now() + SESSION_MAX_AGE * 1000;
   const payload = Buffer.from(JSON.stringify({
     role: "admin",
@@ -93,10 +94,10 @@ export async function hasValidAdminSession(session = "") {
   const claims = parseAdminSession(session);
   if (!claims) return false;
   try {
-    const credential = await prisma.adminCredential.findUnique({
+    const credential = await withDatabaseRetry(() => prisma.adminCredential.findUnique({
       where: { id: ADMIN_CREDENTIAL_ID },
       select: { sessionVersion: true },
-    });
+    }));
     return (claims.sessionVersion ?? 0) === (credential?.sessionVersion ?? 0);
   } catch {
     return false;

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import LockResetIcon from "@mui/icons-material/LockReset";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -12,27 +11,19 @@ import { defaultProductCaution, defaultProductUsage, getProductSizePlaceholder, 
 import { notifyProductCatalogUpdate, subscribeToProductCatalogUpdates } from "../../lib/product-catalog-updates";
 import { MAX_PRODUCT_PRICE } from "../../lib/products";
 import BrandWordmark from "../components/brand-wordmark";
+import SalesDashboard from "../sales/sales-dashboard";
 
 const money = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 2 });
 const emptyForm = { name: "", category: "Dresses", sizePrices: [{ size: "", price: "" }], stockQuantity: "", image: "", description: "", howToUse: defaultProductUsage, caution: defaultProductCaution };
 const LOW_STOCK_THRESHOLD = 5;
 const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
-
-function timeBasedGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning.";
-  if (hour < 17) return "Good afternoon.";
-  return "Good evening.";
-}
-
-function subscribeToTimeGreeting(onChange) {
-  const interval = window.setInterval(onChange, 60_000);
-  return () => window.clearInterval(interval);
-}
-
-function getServerGreeting() {
-  return "Welcome admin.";
-}
+const adminSections = [
+  { id: "add-products", label: "Add Products" },
+  { id: "manage-products", label: "Manage Products" },
+  { id: "manage-categories", label: "Manage Categories" },
+  { id: "sales-dashboard", label: "Sales Dashboard" },
+  { id: "manage-password", label: "Manage Password" },
+];
 
 async function readApiResponse(response) {
   const body = await response.json().catch(() => ({}));
@@ -61,9 +52,10 @@ function toggleAdminDropdown(event) {
 }
 
 export default function AdminDashboard({ username }) {
-  const greeting = useSyncExternalStore(subscribeToTimeGreeting, timeBasedGreeting, getServerGreeting);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(productCategories);
+  const [activeSection, setActiveSection] = useState("add-products");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [addingProduct, setAddingProduct] = useState(false);
   const addingProductRef = useRef(false);
@@ -76,6 +68,7 @@ export default function AdminDashboard({ username }) {
   const [catalogueLoading, setCatalogueLoading] = useState(true);
   const [nameDrafts, setNameDrafts] = useState({});
   const [priceDrafts, setPriceDrafts] = useState({});
+  const [sizePriceDrafts, setSizePriceDrafts] = useState({});
   const [stockDrafts, setStockDrafts] = useState({});
   const [savingProductIds, setSavingProductIds] = useState({});
   const [message, setMessage] = useState("");
@@ -98,7 +91,6 @@ export default function AdminDashboard({ username }) {
   const [showSalesPassword, setShowSalesPassword] = useState(false);
   const [showSalesPasswordConfirm, setShowSalesPasswordConfirm] = useState(false);
   const [salesAccessLoading, setSalesAccessLoading] = useState(false);
-  const mobileMenuRef = useRef(null);
   const knownLowStockProductIds = useRef(null);
   const router = useRouter();
 
@@ -334,12 +326,19 @@ export default function AdminDashboard({ username }) {
   async function saveProduct(product) {
     const name = (nameDrafts[product.id] ?? product.name).trim();
     const hasSizePrices = Array.isArray(product.sizePrices) && product.sizePrices.length > 1;
+    const hasSizePriceDraft = Object.hasOwn(sizePriceDrafts, product.id);
     const priceValue = priceDrafts[product.id] ?? String(product.price);
     const stockQuantityChanged = Object.hasOwn(stockDrafts, product.id);
     const stockValue = stockDrafts[product.id] ?? String(product.stockQuantity);
     const category = productCategoryDrafts[product.id] ?? product.category;
     const price = Number(priceValue);
     const stockQuantity = Number(stockValue);
+    const sizePrices = hasSizePrices
+      ? product.sizePrices.map((option, index) => ({
+        ...option,
+        price: Number(sizePriceDrafts[product.id]?.[index] ?? option.price),
+      }))
+      : [];
     if (!name) {
       setMessage("Enter a product name.");
       return;
@@ -352,6 +351,14 @@ export default function AdminDashboard({ username }) {
       setMessage("Enter a valid price greater than zero.");
       return;
     }
+    if (hasSizePriceDraft && sizePrices.some((option) =>
+      !Number.isFinite(option.price)
+      || option.price <= 0
+      || option.price > MAX_PRODUCT_PRICE
+      || Math.abs(option.price * 100 - Math.round(option.price * 100)) >= 1e-8)) {
+      setMessage(`Enter a price between GHS 0.01 and GHS ${MAX_PRODUCT_PRICE.toLocaleString("en-GH", { minimumFractionDigits: 2 })} for every size.`);
+      return;
+    }
     if (stockQuantityChanged && (stockValue.trim() === "" || !Number.isSafeInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 2_147_483_647)) {
       setMessage("Enter a whole stock quantity between 0 and 2,147,483,647.");
       return;
@@ -362,12 +369,13 @@ export default function AdminDashboard({ username }) {
       const { product: saved } = await readApiResponse(await fetch("/api/admin/products", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: product.id, name, ...(!hasSizePrices ? { price } : {}), ...(stockQuantityChanged ? { stockQuantity } : {}), ...(category !== product.category ? { category } : {}) }),
+        body: JSON.stringify({ id: product.id, name, ...(!hasSizePrices ? { price } : hasSizePriceDraft ? { sizePrices } : {}), ...(stockQuantityChanged ? { stockQuantity } : {}), ...(category !== product.category ? { category } : {}) }),
       }));
       setProducts((current) => current.map((item) => item.id === product.id ? saved : item));
       notifyProductCatalogUpdate();
       setNameDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
       setPriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
+      setSizePriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
       setStockDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
       setProductCategoryDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
       setMessage(`${saved.name} updated.`);
@@ -384,8 +392,15 @@ export default function AdminDashboard({ username }) {
     router.refresh();
   }
 
-  function closeMobileMenu() {
-    if (mobileMenuRef.current) mobileMenuRef.current.open = false;
+  function selectSection(sectionId) {
+    setActiveSection(sectionId);
+    setMobileNavOpen(false);
+    if (sectionId === "manage-password") {
+      if (!securityPanelOpen) toggleSecurityPanel();
+      setCredentialTarget("admin");
+    } else if (securityPanelOpen) {
+      toggleSecurityPanel();
+    }
   }
 
   function toggleSecurityPanel() {
@@ -481,19 +496,42 @@ export default function AdminDashboard({ username }) {
     }
   }
 
-  return <main className="dashboard-shell">
-    <header className="dashboard-header"><div className="dashboard-brand-logo"><BrandWordmark /></div><div className="dashboard-header-actions"><details className="dashboard-mobile-menu" ref={mobileMenuRef}>
-      <summary aria-label="Toggle admin dashboard menu" title="Dashboard menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg></summary>
-      <nav className="dashboard-mobile-menu-items" aria-label="Admin dashboard actions">
-        <Link href="/sales?from=admin"><span>Sales dashboard</span><span aria-hidden="true">→</span></Link>
-        <button type="button" onClick={() => { closeMobileMenu(); toggleSecurityPanel(); }} aria-expanded={securityPanelOpen} aria-controls="admin-password-panel"><LockResetIcon fontSize="small" aria-hidden="true" /><span>Change password</span></button>
-        <button type="button" onClick={() => { closeMobileMenu(); void signOut(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg><span>Sign out</span></button>
+  return <div className="dashboard-shell admin-dashboard-layout">
+    <aside className={`admin-sidebar${mobileNavOpen ? " is-open" : ""}`} id="admin-navigation">
+      <div className="admin-sidebar-brand"><BrandWordmark /></div>
+      <nav className="admin-sidebar-nav" aria-label="Admin dashboard">
+        {adminSections.map((section) => <button
+          type="button"
+          key={section.id}
+          className={activeSection === section.id ? "is-active" : ""}
+          aria-current={activeSection === section.id ? "page" : undefined}
+          onClick={() => selectSection(section.id)}
+        >{section.label}</button>)}
       </nav>
-    </details><span className="secure-status">● Signed in as {username}</span><Link className="dashboard-sales-button" href="/sales?from=admin">Sales dashboard</Link><button type="button" className="dashboard-password-toggle" onClick={toggleSecurityPanel} aria-expanded={securityPanelOpen} aria-controls="admin-password-panel"><LockResetIcon fontSize="small" aria-hidden="true" />Manage passwords</button><button onClick={signOut}>Sign out</button></div></header>
-    {securityPanelOpen && <section className="admin-password-panel" id="admin-password-panel" aria-labelledby="admin-password-heading">
+      <div className="admin-sidebar-footer">
+        <span className="admin-sidebar-user">Signed in as {username}</span>
+        <button type="button" className="admin-sidebar-signout" onClick={signOut}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
+          Sign Out
+        </button>
+      </div>
+    </aside>
+    {mobileNavOpen && <button className="admin-sidebar-backdrop" type="button" aria-label="Close admin navigation" onClick={() => setMobileNavOpen(false)} />}
+    <main className="admin-main" aria-label={`${adminSections.find((section) => section.id === activeSection)?.label} page`}>
+      <header className="admin-page-header">
+        <button
+          type="button"
+          className="admin-mobile-menu-button"
+          aria-label={mobileNavOpen ? "Close admin navigation" : "Open admin navigation"}
+          aria-expanded={mobileNavOpen}
+          aria-controls="admin-navigation"
+          onClick={() => setMobileNavOpen((open) => !open)}
+        ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg></button>
+      </header>
+      {securityPanelOpen && activeSection === "manage-password" && <section className="admin-password-panel" id="admin-password-panel" aria-labelledby="admin-password-heading">
       <div className="admin-password-panel-heading">
         <div><p className="atelier-kicker">Account security</p><h2 id="admin-password-heading">Manage account credentials</h2></div>
-        <button type="button" className="admin-password-close" onClick={toggleSecurityPanel} aria-label="Close credential settings"><CloseIcon fontSize="small" /></button>
+        <button type="button" className="admin-password-close" onClick={() => selectSection("add-products")} aria-label="Close credential settings"><CloseIcon fontSize="small" /></button>
       </div>
       <div className="admin-password-form">
         <div className="admin-password-field admin-password-target">
@@ -540,14 +578,13 @@ export default function AdminDashboard({ username }) {
         </form>}
       </div>
     </section>}
-    <section className="dashboard-heading"><p className="atelier-kicker">Store administration</p><h1>{greeting}</h1><p>Keep your collection polished, current, and ready to shop.</p></section>
     {message && !databaseReady && <p className="database-warning" role="alert">{message} Check DATABASE_URL in your environment and run `npx prisma db push` if the schema has not been applied.</p>}
-    <section className="dashboard-overview-grid" aria-label="New listing and live catalogue">
-      <div className="dashboard-overview-left">
+    {["add-products", "manage-products", "manage-categories"].includes(activeSection) && <section className={`dashboard-overview-grid admin-content-${activeSection}`} aria-label={activeSection === "add-products" ? "Add a product" : activeSection === "manage-products" ? "Manage products" : "Manage categories"}>
+      <div className="dashboard-overview-left" hidden={activeSection !== "add-products"}>
       {stockRefreshError && <p className="database-warning" role="alert">Inventory could not be refreshed. The displayed stock may be out of date. {stockRefreshError}</p>}
     <section className="dashboard-grid">
       <form className="catalog-form" onSubmit={addProduct}>
-        <details className="listing-dropdown admin-dropdown-card">
+        <details className="listing-dropdown admin-dropdown-card" open>
           <summary className="listing-dropdown-summary admin-dropdown-summary" tabIndex={-1}>
             <span><span className="atelier-kicker">New listing</span><strong>Add a product</strong></span>
             <span className="listing-dropdown-note">Create a catalogue listing</span>
@@ -592,9 +629,9 @@ export default function AdminDashboard({ username }) {
       </form>
     </section>
       </div>
-      <section className="catalog-panel">
-        <div className="panel-heading"><div><p className="atelier-kicker">Live catalogue</p><h2>Products</h2></div><span className="product-count">{databaseReady ? `${products.length} live` : "Database unavailable"}</span></div>
-        <form className="category-create-form" onSubmit={addCategory}>
+      <section className="catalog-panel" hidden={activeSection === "add-products"}>
+        <div className="panel-heading" hidden={activeSection !== "manage-products"}><div><p className="atelier-kicker">Live catalogue</p><h2>Products</h2></div><span className="product-count">{databaseReady ? `${products.length} live` : "Database unavailable"}</span></div>
+        <form className="category-create-form" onSubmit={addCategory} hidden={activeSection !== "manage-categories"}>
           <label htmlFor="admin-new-category">Add a category</label>
           <div className="category-create-controls">
             <input id="admin-new-category" maxLength={50} required value={categoryDraft} onChange={(event) => setCategoryDraft(event.target.value)} placeholder="e.g. Accessories" />
@@ -602,7 +639,7 @@ export default function AdminDashboard({ username }) {
           </div>
           <p>Categories appear in product listings and storefront filters. Add a removed category again to restore it.</p>
         </form>
-        <details className="category-management admin-dropdown-card" aria-labelledby="category-management-heading">
+        <details className="category-management admin-dropdown-card" aria-labelledby="category-management-heading" open={activeSection === "manage-categories"} hidden={activeSection !== "manage-categories"}>
           <summary className="category-management-summary admin-dropdown-summary" tabIndex={-1}>
             <div><h3 id="category-management-heading">Manage categories</h3><span className="category-management-count">{categories.length} total</span></div>
             <button className="admin-dropdown-toggle" type="button" aria-label="Expand category management" aria-expanded="false" aria-controls="category-management-content" data-dropdown-label="category management" onClick={toggleAdminDropdown}><span className="admin-dropdown-chevron" aria-hidden="true" /></button>
@@ -641,7 +678,7 @@ export default function AdminDashboard({ username }) {
             </ul>
           </div>
         </details>
-        {categoryRemoval && (() => {
+        {categoryRemoval && activeSection === "manage-categories" && (() => {
           const categoryKey = categoryRemoval.name.toLowerCase();
           const productsToMove = products.filter((product) => product.category.toLowerCase() === categoryKey);
           const destinationCategories = categories.filter((category) => category.toLowerCase() !== categoryKey);
@@ -693,7 +730,7 @@ export default function AdminDashboard({ username }) {
             </section>
           </div>;
         })()}
-        <details className="catalog-dropdown admin-dropdown-card">
+        <details className="catalog-dropdown admin-dropdown-card" open={activeSection === "manage-products"} hidden={activeSection !== "manage-products"}>
           <summary className="admin-dropdown-summary" tabIndex={-1}><span>Browse and manage products</span><span className="catalog-dropdown-count">{products.length}</span><button className="admin-dropdown-toggle" type="button" aria-label="Expand product catalogue" aria-expanded="false" aria-controls="catalog-dropdown-content" data-dropdown-label="product catalogue" onClick={toggleAdminDropdown}><span className="admin-dropdown-chevron" aria-hidden="true" /></button></summary>
           <div className="catalog-list" id="catalog-dropdown-content">{products.map((product) => <article key={product.id} className="catalog-item">
             <div className="catalog-item-overview">
@@ -705,7 +742,10 @@ export default function AdminDashboard({ username }) {
               <div className="catalog-category-editor"><label htmlFor={`category-${product.id}`}>Category</label><select id={`category-${product.id}`} aria-label={`Category for ${product.name}`} value={productCategoryDrafts[product.id] ?? product.category} onChange={(event) => setProductCategoryDrafts((current) => ({ ...current, [product.id]: event.target.value }))}>{categories.map((category) => <option key={category}>{category}</option>)}</select></div>
               <div className="catalog-name-editor"><label htmlFor={`name-${product.id}`}>Product name</label><div><input id={`name-${product.id}`} aria-label={`Name for ${product.name}`} maxLength={200} value={nameDrafts[product.id] ?? product.name} onChange={(event) => setNameDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /></div></div>
               {Array.isArray(product.sizePrices) && product.sizePrices.length > 1
-                ? <div className="catalog-size-prices"><span>Size prices</span>{product.sizePrices.map((option) => <small key={option.size}>{option.size} · {money.format(Number(option.price))}</small>)}</div>
+                ? <div className="catalog-size-prices"><span>Size prices</span>{product.sizePrices.map((option, index) => <label className="catalog-size-price-editor" key={option.size} htmlFor={`price-${product.id}-${index}`}>{option.size} (GHS)<input id={`price-${product.id}-${index}`} aria-label={`Price for ${product.name}, size ${option.size}, in Ghana cedis`} type="number" min="0.01" max={MAX_PRODUCT_PRICE} step="0.01" value={sizePriceDrafts[product.id]?.[index] ?? String(option.price)} onChange={(event) => setSizePriceDrafts((current) => {
+                  const drafts = current[product.id] ?? product.sizePrices.map((sizePrice) => String(sizePrice.price));
+                  return { ...current, [product.id]: drafts.map((value, priceIndex) => priceIndex === index ? event.target.value : value) };
+                })} /></label>)}</div>
                 : <div className="catalog-price-editor"><label htmlFor={`price-${product.id}`}>Price (GHS)</label><div><input id={`price-${product.id}`} aria-label={`Price for ${product.name} in Ghana cedis`} type="number" min="0.01" step="0.01" required value={priceDrafts[product.id] ?? String(product.price)} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /></div></div>}
               <div className="catalog-stock-editor"><label htmlFor={`stock-${product.id}`}>Stock quantity</label><input id={`stock-${product.id}`} aria-label={`Stock quantity for ${product.name}`} type="number" min="0" max="2147483647" step="1" required value={stockDrafts[product.id] ?? String(product.stockQuantity)} onChange={(event) => setStockDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /></div>
               <button className="catalog-save-button" type="button" onClick={() => saveProduct(product)} disabled={Boolean(savingProductIds[product.id])}>{savingProductIds[product.id] ? "Saving…" : "Save changes"}</button>
@@ -713,7 +753,9 @@ export default function AdminDashboard({ username }) {
           </article>)}</div>
         </details>
       </section>
-    </section>
+    </section>}
+    {activeSection === "sales-dashboard" && <SalesDashboard username={username} readOnly embedded />}
     {message && databaseReady && <div className="admin-toast" role="status">✓ {message}</div>}
-  </main>;
+    </main>
+  </div>;
 }

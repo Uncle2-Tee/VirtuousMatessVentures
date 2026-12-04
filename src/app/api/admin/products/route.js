@@ -134,6 +134,31 @@ export async function PATCH(request) {
     }
     update.price = price;
   }
+  if (Object.hasOwn(changes, "sizePrices")) {
+    if (Object.hasOwn(changes, "price")) {
+      return NextResponse.json({ error: "Update either the product price or its size prices, not both." }, { status: 400 });
+    }
+    if (!Array.isArray(changes.sizePrices) || changes.sizePrices.length === 0 || changes.sizePrices.length > 100) {
+      return NextResponse.json({ error: "A product must have between 1 and 100 size prices." }, { status: 400 });
+    }
+    const sizePrices = changes.sizePrices.map((option) => ({
+      size: typeof option?.size === "string" ? option.size.trim() : "",
+      price: Number(option?.price),
+    }));
+    if (sizePrices.some((option) =>
+      !option.size
+      || option.size.length > 100
+      || !Number.isFinite(option.price)
+      || option.price <= 0
+      || option.price > MAX_PRODUCT_PRICE
+      || Math.abs(option.price * 100 - Math.round(option.price * 100)) >= 1e-8)
+      || new Set(sizePrices.map((option) => option.size.toLowerCase())).size !== sizePrices.length) {
+      return NextResponse.json({ error: `Enter a valid size and price between GHS 0.01 and GHS ${MAX_PRODUCT_PRICE.toLocaleString("en-GH", { minimumFractionDigits: 2 })} for every option.` }, { status: 400 });
+    }
+    update.sizePrices = sizePrices;
+    update.size = sizePrices.map((option) => option.size).join(", ");
+    update.price = Math.min(...sizePrices.map((option) => option.price));
+  }
   if (Object.hasOwn(changes, "stockQuantity")) {
     if (!Number.isSafeInteger(changes.stockQuantity) || changes.stockQuantity < 0 || changes.stockQuantity > 2_147_483_647) {
       return NextResponse.json({ error: "Stock quantity must be a whole number between 0 and 2,147,483,647." }, { status: 400 });
@@ -156,12 +181,12 @@ export async function PATCH(request) {
     if (typeof changes.cardDescription !== "string") return NextResponse.json({ error: "The featured description must be text." }, { status: 400 });
     update.cardDescription = changes.cardDescription;
   }
-  if (Object.keys(changes).some((key) => key !== "name" && key !== "price" && key !== "stockQuantity" && key !== "category" && key !== "cardDescription")) {
+  if (Object.keys(changes).some((key) => key !== "name" && key !== "price" && key !== "sizePrices" && key !== "stockQuantity" && key !== "category" && key !== "cardDescription")) {
     return NextResponse.json({ error: "Unsupported product fields." }, { status: 400 });
   }
 
   try {
-    if (Object.hasOwn(update, "price")) {
+    if (Object.hasOwn(changes, "price")) {
       const current = await prisma.product.findUnique({ where: { id }, select: { sizePrices: true } });
       if (Array.isArray(current?.sizePrices) && current.sizePrices.length > 1) {
         return NextResponse.json({ error: "This product has size-specific prices. Update its size options to change them." }, { status: 400 });
