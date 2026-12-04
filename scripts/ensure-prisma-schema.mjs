@@ -8,7 +8,7 @@ const prismaCommand = process.execPath;
 const prismaScript = path.join(process.cwd(), "node_modules", "prisma", "build", "index.js");
 const spawnOptions = { stdio: "inherit" };
 
-if (process.env.DATABASE_URL) {
+if (process.env.DATABASE_URL?.trim()) {
   const schemaArguments = [prismaScript, "db", "push", "--schema", "prisma/schema.prisma", "--skip-generate"];
   const pushResult = spawnSync(prismaCommand, schemaArguments, spawnOptions);
 
