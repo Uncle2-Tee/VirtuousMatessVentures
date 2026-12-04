@@ -606,7 +606,7 @@ export default function AdminDashboard({ username }) {
                 </div>)}
                 <button className="size-price-add" type="button" onClick={() => setForm((current) => ({ ...current, sizePrices: [...current.sizePrices, { size: "", price: "" }] }))} disabled={form.sizePrices.length >= 100}>+ Add another size</button>
               </fieldset>
-              <label>Stock quantity<input required type="number" min="0" max="2147483647" step="1" value={form.stockQuantity} onChange={(event) => setForm({ ...form, stockQuantity: event.target.value })} placeholder="e.g. 25" /><small>Available units across all sizes; pending payments reserve stock temporarily.</small></label>
+              <label>Stock quantity<input required type="number" min="0" max="2147483647" step="1" value={form.stockQuantity} onChange={(event) => setForm({ ...form, stockQuantity: event.target.value })} placeholder="e.g. 25" /><small>Available units across all sizes.</small></label>
               <div className="listing-image-field">
                 <span className="listing-field-label">Product image <span>Required</span></span>
                 <label className={`listing-image-upload${form.image ? " has-image" : ""}`}>

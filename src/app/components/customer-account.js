@@ -8,7 +8,6 @@ import ReceiptIcon from "@mui/icons-material/ReceiptLongOutlined";
 import FavoriteIcon from "@mui/icons-material/FavoriteBorder";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBagOutlined";
 import LocationIcon from "@mui/icons-material/LocationOnOutlined";
-import CreditCardIcon from "@mui/icons-material/CreditCardOutlined";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import LockIcon from "@mui/icons-material/LockOutlined";
 import HelpIcon from "@mui/icons-material/HelpOutlineOutlined";
@@ -25,7 +24,6 @@ const accountSections = [
   { id: "wishlist", label: "Wishlist", icon: FavoriteIcon },
   { id: "cart", label: "Cart", icon: ShoppingBagIcon },
   { id: "addresses", label: "Delivery Addresses", icon: LocationIcon },
-  { id: "payments", label: "Payments", icon: CreditCardIcon },
   { id: "settings", label: "Settings", icon: SettingsIcon },
   { id: "support", label: "Help & Support", icon: HelpIcon },
 ];
@@ -57,8 +55,6 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
   const [showConfirmAccountPassword, setShowConfirmAccountPassword] = useState(false);
   const [orders, setOrders] = useState(null);
   const [ordersError, setOrdersError] = useState("");
-  const [paymentReceipts, setPaymentReceipts] = useState(null);
-  const [paymentReceiptsError, setPaymentReceiptsError] = useState("");
   const [busy, setBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState("");
@@ -216,28 +212,6 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [session, refreshKey]);
-
-  useEffect(() => {
-    const userId = session?.user?.id;
-    if (!userId || activeSection !== "payments") return undefined;
-    let cancelled = false;
-    fetch("/api/customer/payments", { cache: "no-store" })
-      .then(apiJson)
-      .then(({ receipts: savedReceipts }) => {
-        if (!Array.isArray(savedReceipts)) throw new Error("The payment receipt response is invalid.");
-        if (!cancelled) {
-          setPaymentReceipts(savedReceipts);
-          setPaymentReceiptsError("");
-        }
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          console.error("Could not load customer payment receipts:", error);
-          setPaymentReceiptsError(error.message || "Could not load your payment receipts.");
-        }
-      });
-    return () => { cancelled = true; };
-  }, [session?.user?.id, activeSection, refreshKey]);
 
   async function submitAuth(event) {
     event.preventDefault();
@@ -507,12 +481,10 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
           {(orders || []).map((order) => <article className="customer-order-card" key={order.id}>
             <div className="customer-order-heading"><b>{new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(Number(order.total))}</b><div><span className="customer-order-date"><span>Placed</span><time dateTime={order.created_at}>{formatDate(order.created_at)}</time></span>{order.status !== "delivered" && <strong>{order.status === "awaiting_momo_payment" ? "Awaiting Mobile Money payment" : order.status.replaceAll("_", " ")}</strong>}</div></div>
             <ul>{order.items.map((item) => <li key={`${order.id}-${item.product_id}`}>{item.name} × {item.quantity}</li>)}</ul>
-            {order.payment_method === "paystack"
-              ? order.status === "payment_review" && <p className="customer-order-payment">Paystack payment verified · Awaiting order processing</p>
-              : order.status === "awaiting_momo_payment"
-                ? <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>
-                : order.payment_method === "momo" && order.status === "payment_review"
-                  ? <p className="customer-order-payment">Mobile Money payment verified · Awaiting order processing</p>
+            {order.status === "awaiting_momo_payment"
+              ? <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>
+              : order.payment_method === "momo" && order.status === "payment_review"
+                ? <p className="customer-order-payment">Mobile Money payment verified · Awaiting order processing</p>
                 : <p className="customer-order-payment">Awaiting manual payment verification</p>}
           </article>)}
         </section>}
@@ -522,40 +494,6 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
         </section>}
         {activeSection === "profile" && <div className="account-empty"><p className="eyebrow">Your details</p><h2>My Profile</h2><p><strong>Name</strong><br />{fullName}</p>{session.user.username && <p><strong>Username</strong><br />{session.user.username}</p>}{session.user.phone && <p><strong>Phone number</strong><br />{session.user.phone}</p>}</div>}
         {activeSection === "addresses" && <section className="customer-account-tools"><div className="account-section-heading"><div><p className="eyebrow">Delivery details</p><h2>Delivery Addresses</h2></div></div><article className="account-tool-card account-settings-form"><p className="account-tool-muted">These details are saved automatically and can be edited anytime.</p><label htmlFor="account-delivery-address">Delivery address<textarea id="account-delivery-address" autoComplete="street-address" minLength={8} value={accountSettings.deliveryAddress} onChange={(event) => { setDeliverySaveStatus(""); setAccountSettings((current) => ({ ...current, deliveryAddress: event.target.value })); }} placeholder="House number, street, landmark" /></label><label htmlFor="account-delivery-city">City / town<input id="account-delivery-city" autoComplete="address-level2" minLength={2} value={accountSettings.deliveryCity} onChange={(event) => { setDeliverySaveStatus(""); setAccountSettings((current) => ({ ...current, deliveryCity: event.target.value })); }} placeholder="e.g. Accra" /></label><p className="account-profile-save-status" role="status" aria-live="polite">{deliverySaveStatus || "Your saved details will be used at checkout."}</p></article></section>}
-        {activeSection === "payments" && <section className="customer-account-tools payment-receipts" aria-labelledby="payment-receipts-heading">
-          <div className="account-section-heading">
-            <div><p className="eyebrow">Secure payments</p><h2 id="payment-receipts-heading">Payment receipts</h2></div>
-            {paymentReceipts && <span>{paymentReceipts.length} {paymentReceipts.length === 1 ? "receipt" : "receipts"}</span>}
-          </div>
-          <p className="payment-receipts-intro">Verified Paystack payments are recorded here with their order and transaction details.</p>
-          {paymentReceipts === null && !paymentReceiptsError && <p className="customer-account-notice">Loading your payment receipts…</p>}
-          {paymentReceiptsError && <p className="customer-account-notice" role="alert">{paymentReceiptsError}</p>}
-          {paymentReceipts?.length === 0 && !paymentReceiptsError && <div className="payment-receipts-empty"><ReceiptIcon aria-hidden="true" /><h3>No receipts yet</h3><p>Your receipt will appear here after a payment is verified.</p></div>}
-          {paymentReceipts?.length > 0 && <div className="payment-receipt-list">
-            {paymentReceipts.map((receipt) => (
-              <article className="payment-receipt" key={receipt.reference}>
-                <header className="payment-receipt-header">
-                  <div><p className="eyebrow">Payment receipt</p><h3>Order #{receipt.order_id.slice(0, 8).toUpperCase()}</h3></div>
-                  <span className="payment-receipt-status">Paid</span>
-                </header>
-                {Array.isArray(receipt.items) && receipt.items.length > 0 && <ul className="payment-receipt-items">
-                  {receipt.items.map((item, index) => (
-                    <li key={`${receipt.reference}-${item.product_id || item.name || index}`}>
-                      <span>{item.name} × {item.quantity}</span>
-                      <b>{new Intl.NumberFormat("en-GH", { style: "currency", currency: receipt.currency }).format(Number(item.line_total ?? Number(item.price) * Number(item.quantity)))}</b>
-                    </li>
-                  ))}
-                </ul>}
-                <dl className="payment-receipt-details">
-                  <div><dt>Amount paid</dt><dd>{new Intl.NumberFormat("en-GH", { style: "currency", currency: receipt.currency }).format(receipt.amount)}</dd></div>
-                  <div><dt>Paid on</dt><dd>{formatDate(receipt.paid_at)}</dd></div>
-                  <div><dt>Method</dt><dd>Paystack</dd></div>
-                  <div className="payment-receipt-reference"><dt>Transaction reference</dt><dd><code>{receipt.reference}</code></dd></div>
-                </dl>
-              </article>
-            ))}
-          </div>}
-        </section>}
         {activeSection === "settings" && <section className="customer-account-tools">
           <div className="account-section-heading"><div><p className="eyebrow">Profile &amp; security</p><h2>Settings</h2></div></div>
           <article className="account-tool-card account-settings-form">

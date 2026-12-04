@@ -9,7 +9,7 @@ import { getPriceForProductSize, getProductSizePrices } from "../../lib/products
 const money = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 2 });
 const quantityFormatter = new Intl.NumberFormat("en-GH");
 const paymentLabels = { cash: "Cash", mobile_money: "Mobile Money", card: "Card" };
-const orderPaymentLabels = { paystack: "Paystack", momo: "Mobile Money", cash: "Cash", card: "Card" };
+const orderPaymentLabels = { momo: "Mobile Money", cash: "Cash", card: "Card" };
 const orderStatusLabels = {
   awaiting_momo_payment: "Awaiting Mobile Money payment",
   payment_review: "Awaiting processing",

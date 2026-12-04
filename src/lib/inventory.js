@@ -36,12 +36,3 @@ export async function restoreReservedProductStock(database, items) {
   }
 }
 
-export async function failPaymentAttemptAndReleaseStock(database, attempt, expectedStatus) {
-  const updated = await database.paymentAttempt.updateMany({
-    where: { id: attempt.id, status: expectedStatus },
-    data: { status: "failed", checkoutData: null, reservationExpiresAt: null },
-  });
-  if (updated.count === 0) return false;
-  await restoreReservedProductStock(database, attempt.checkoutData?.items);
-  return true;
-}

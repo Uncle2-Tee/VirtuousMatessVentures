@@ -43,7 +43,6 @@ const accountSections = [
   { id: "wishlist", label: "Wishlist", icon: "heart" },
   { id: "cart", label: "Cart", icon: "bag" },
   { id: "addresses", label: "Delivery Addresses", icon: "location" },
-  { id: "payments", label: "Payments", icon: "payment" },
   { id: "settings", label: "Settings", icon: "settings" },
   { id: "support", label: "Help & Support", icon: "help" },
 ];
@@ -102,7 +101,6 @@ export default function Home() {
   const customerStoreOwnerRef = useRef(customerStoreOwnerId);
   const cartRef = useRef(cart);
   const wishlistRef = useRef(wishlist);
-  const paymentReturn = useRef("");
   const customerStoreSaveQueue = useRef(Promise.resolve());
 
   useEffect(() => {
@@ -117,17 +115,15 @@ export default function Home() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        if (paymentReturn.current !== "success") {
-          const savedCart = JSON.parse(window.localStorage.getItem(guestCartStorageKey) || "[]");
-          if (Array.isArray(savedCart)) {
-            const validCart = savedCart.filter((item) => item
-              && typeof item.id === "string"
-              && Number.isFinite(item.price)
-              && Number.isInteger(item.quantity)
-              && item.quantity >= 1
-              && item.quantity <= 20);
-            setCart(validCart.slice(0, 20));
-          }
+        const savedCart = JSON.parse(window.localStorage.getItem(guestCartStorageKey) || "[]");
+        if (Array.isArray(savedCart)) {
+          const validCart = savedCart.filter((item) => item
+            && typeof item.id === "string"
+            && Number.isFinite(item.price)
+            && Number.isInteger(item.quantity)
+            && item.quantity >= 1
+            && item.quantity <= 20);
+          setCart(validCart.slice(0, 20));
         }
       } catch (error) {
         console.error("Could not restore the cart:", error);
@@ -303,30 +299,6 @@ export default function Home() {
     }
   }, []);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 2800); return () => window.clearTimeout(timer); }, [toast]);
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const paymentResult = url.searchParams.get("payment");
-    paymentReturn.current = paymentResult || "";
-    if (!paymentResult) return;
-    const messages = {
-      success: "Payment received and verified. Your order is now in order history.",
-      failed: "Payment was not completed. Your cart is still available to try again.",
-      "verification-pending": "Payment verification is taking longer than expected. Check your orders shortly.",
-    };
-    const message = messages[paymentResult];
-    url.searchParams.delete("payment");
-    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-    if (!message) return undefined;
-    const timer = window.setTimeout(() => {
-      if (paymentResult === "success") {
-        notifyProductCatalogUpdate();
-        setCart([]);
-        setOrdersVersion((version) => version + 1);
-      }
-      setToast(message);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
   const handleSignInSuccess = useCallback((session) => {
     window.history.replaceState({}, "", "/?view=account");
     setActiveView("account");
