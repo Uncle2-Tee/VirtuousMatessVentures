@@ -18,6 +18,7 @@ const orderStatusLabels = {
   delivered: "Delivered",
   cancelled: "Cancelled",
 };
+const NEW_ORDER_STATUSES = new Set(["awaiting_momo_payment", "payment_review"]);
 const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
 
 function salesLineKey(item) {
@@ -112,6 +113,7 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [activeView, setActiveView] = useState("dashboard");
   const [cart, setCart] = useState([]);
   const [selectedSizes, setSelectedSizes] = useState({});
   const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -172,6 +174,7 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
   }, [category, dashboard, search]);
   const cartTotal = cart.reduce((total, item) => total + Math.round(item.price * 100) * item.quantity, 0) / 100;
   const cartUnits = cart.reduce((total, item) => total + item.quantity, 0);
+  const newOrderCount = (dashboard?.onlineOrders || []).filter((order) => NEW_ORDER_STATUSES.has(order.status)).length;
 
   function addToCart(product, size) {
     setSaleError("");
@@ -244,28 +247,36 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
   const Shell = embedded ? "div" : "main";
 
   return <Shell className={`sales-shell${embedded ? " sales-shell-embedded" : ""}`}>
-    {!embedded && <header className="sales-header">
-      <Link href="/" aria-label="Virtuous Matess Ventures home"><BrandWordmark /></Link>
-      <div className="sales-header-right">{showAdminReturn && <Link className="sales-admin-return" href="/admin"><span aria-hidden="true">←</span> Admin dashboard</Link>}<span className="sales-online-indicator"><i />{readOnly ? "Admin monitor" : "Sales desk"}</span><span className="sales-user">{readOnly ? "Read-only" : username}</span>{!readOnly && <button type="button" className="sales-sign-out" onClick={signOut}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg><span>Sign out</span></button>}</div>
-    </header>}
+    <header className={`sales-header${embedded ? " sales-header-embedded" : ""}`}>
+      {!embedded && <Link href="/" aria-label="Virtuous Matess Ventures home"><BrandWordmark /></Link>}
+      <nav className="sales-header-nav" aria-label="Sales dashboard sections">
+        <button type="button" className={activeView === "dashboard" ? "is-active" : ""} aria-pressed={activeView === "dashboard"} onClick={() => setActiveView("dashboard")}>Dashboard</button>
+        <button type="button" className={activeView === "orders" ? "is-active" : ""} aria-pressed={activeView === "orders"} onClick={() => setActiveView("orders")}>
+          Orders
+          <span className={`sales-orders-count${newOrderCount > 0 ? " has-new-orders" : ""}`} aria-live="polite" aria-label={`${newOrderCount} new customer ${newOrderCount === 1 ? "order" : "orders"}`}>{newOrderCount > 99 ? "99+" : quantityFormatter.format(newOrderCount)}</span>
+        </button>
+      </nav>
+      {!embedded && <div className="sales-header-right">{showAdminReturn && <Link className="sales-admin-return" href="/admin"><span aria-hidden="true">←</span> Admin dashboard</Link>}<span className="sales-online-indicator"><i />{readOnly ? "Admin monitor" : "Sales desk"}</span><span className="sales-user">{readOnly ? "Read-only" : username}</span>{!readOnly && <button type="button" className="sales-sign-out" onClick={signOut}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg><span>Sign out</span></button>}</div>}
+    </header>
 
-    <section className="sales-metrics" aria-label="Today's sales summary">
+    {activeView === "dashboard" && <section className="sales-metrics" aria-label="Today's sales summary">
       <article><span>Today’s revenue</span><strong>{dashboard ? money.format(dashboard.today.revenue) : "—"}</strong><small>In-store sales recorded today</small></article>
       <article><span>Transactions</span><strong>{dashboard ? quantityFormatter.format(dashboard.today.count) : "—"}</strong><small>Sales completed today</small></article>
       <article><span>Products in stock</span><strong>{dashboard ? quantityFormatter.format(dashboard.products.filter((product) => product.stockQuantity > 0).length) : "—"}</strong><small>Available to sell</small></article>
       <article className={dashboard?.lowStockCount ? "sales-metric-warning" : ""}><span>Total stock units</span><strong>{dashboard ? quantityFormatter.format(dashboard.totalStockQuantity) : "—"}</strong><small>{dashboard?.lowStockCount ? `${quantityFormatter.format(dashboard.lowStockCount)} products at five units or fewer` : "Across all products · no low-stock alerts"}</small></article>
-    </section>
+    </section>}
 
     {loadError && <p className="sales-banner sales-banner-error" role="alert">{loadError}<button type="button" onClick={() => { setLoading(true); void refreshDashboard(); }}>Retry</button></p>}
-    {saleNotice && <p className="sales-banner sales-banner-success" role="status">{saleNotice}</p>}
-    {completedSale && <SaleReceipt sale={completedSale} onPrint={() => window.print()} onClose={() => setCompletedSale(null)} />}
+    {activeView === "dashboard" && saleNotice && <p className="sales-banner sales-banner-success" role="status">{saleNotice}</p>}
+    {activeView === "dashboard" && completedSale && <SaleReceipt sale={completedSale} onPrint={() => window.print()} onClose={() => setCompletedSale(null)} />}
 
-    <section className="sales-orders-panel" aria-labelledby="sales-orders-heading">
+    {activeView === "orders" && <section className="sales-orders-panel sales-orders-page" aria-labelledby="sales-orders-heading">
       <div className="sales-section-heading"><div><p className="sales-eyebrow">Online checkout</p><h2 id="sales-orders-heading">Customer orders</h2></div><span className="sales-history-refresh">Live updates every 10 seconds</span></div>
       {dashboard?.onlineOrders.length ? <div className="sales-orders-grid">{dashboard.onlineOrders.map((order) => <OnlineOrderCard key={order.id} order={order} />)}</div>
         : <div className="sales-orders-empty">{loading ? "Loading customer orders…" : "No customer orders yet. New orders will appear here when customers place them."}</div>}
-    </section>
+    </section>}
 
+    {activeView === "dashboard" && <>
     <section className={`sales-workspace${readOnly ? " sales-workspace-readonly" : ""}`} aria-label="Point of sale">
       <div className="sales-products-panel">
         <div className="sales-section-heading"><div><p className="sales-eyebrow">Point of sale</p><h2>Choose products</h2></div><span className="sales-product-count">{dashboard ? `${dashboard.products.length} products` : "Loading…"}</span></div>
@@ -311,5 +322,6 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
       {dashboard?.recentSales.length ? <div className="sales-history-table-wrap"><table className="sales-history-table"><thead><tr><th>Receipt</th><th>Items</th><th>Payment</th><th>Recorded by</th><th>Time</th><th className="sales-table-amount">Total</th>{!readOnly && <th>Action</th>}</tr></thead><tbody>{dashboard.recentSales.map((sale) => <tr key={sale.id}><td><span className="sales-receipt-id">#{sale.id.slice(0, 8).toUpperCase()}</span></td><td>{sale.items.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</td><td>{paymentLabels[sale.payment_method] || sale.payment_method}</td><td>{sale.salesperson}</td><td>{formatSaleTime(sale.created_at)}</td><td className="sales-table-amount">{money.format(sale.subtotal)}</td>{!readOnly && <td><button className="sales-history-receipt-button" type="button" onClick={() => { setCompletedSale(sale); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Issue receipt</button></td>}</tr>)}</tbody></table></div>
         : <div className="sales-history-empty">{loading ? "Loading recent sales…" : "No in-store sales have been recorded yet."}</div>}
     </section>
+    </>}
   </Shell>;
 }
