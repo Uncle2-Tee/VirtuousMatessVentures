@@ -51,7 +51,7 @@ export default function AdminLogin({ configured }) {
           <p className="admin-login-security">Your session is private and protected.</p>
         </form> : <div className="setup-note">
           <strong>Finish admin setup</strong>
-          <p>Set <code>ADMIN_USERNAME</code>, <code>ADMIN_PASSWORD</code>, and a random 32+ character <code>ADMIN_SESSION_SECRET</code> in <code>.env.local</code> for local development, or your hosting provider’s environment for production. Restart the app after changing them.</p>
+          <p>For local development, set <code>ADMIN_USERNAME</code>, <code>ADMIN_PASSWORD</code>, and a random 32+ character <code>ADMIN_SESSION_SECRET</code> in <code>.env.local</code>. For production, set them in Vercel Project Settings under Environment Variables and select Production, then redeploy. The local <code>.env.local</code> file is not used by Vercel.</p>
         </div>}
         <div className="admin-login-footer">
           <Link className="return-link" href="/">← Return to storefront</Link>

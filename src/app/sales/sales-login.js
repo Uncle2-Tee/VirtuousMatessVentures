@@ -55,7 +55,7 @@ export default function SalesLogin({ configured }) {
         <p className="sales-login-security">Private, secure access for store staff.</p>
       </form> : <div className="sales-setup-note">
         <strong>Sales desk access is not set up</strong>
-        <p>Ask an administrator to configure the salesperson username and password from the admin dashboard.</p>
+        <p>Ask an administrator to configure the salesperson username and password. In production, make sure <code>SALES_USERNAME</code>, <code>SALES_PASSWORD</code>, and <code>ADMIN_SESSION_SECRET</code> are set in Vercel Project Settings for Production, then redeploy. The local <code>.env.local</code> file is not used by Vercel.</p>
       </div>}
     </section>
   </main>;
