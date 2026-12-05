@@ -2,11 +2,10 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, hasValidAdminSession } from "../../../../lib/admin-auth";
 import { restoreReservedProductStock } from "../../../../lib/inventory";
+import { ORDER_STATUSES } from "../../../../lib/order-status";
 import { prisma } from "../../../../lib/prisma";
 
 export const runtime = "nodejs";
-
-const orderStatuses = new Set(["awaiting_payment", "awaiting_momo_payment", "payment_review", "processing", "shipped", "delivered", "cancelled"]);
 
 async function requireAdmin() {
   const cookieStore = await cookies();
@@ -51,7 +50,7 @@ export async function PATCH(request) {
   } catch {
     return NextResponse.json({ error: "Invalid order update." }, { status: 400 });
   }
-  if (typeof orderId !== "string" || !orderId || !orderStatuses.has(status)) {
+  if (typeof orderId !== "string" || !orderId || !ORDER_STATUSES.has(status)) {
     return NextResponse.json({ error: "Provide a valid order and status." }, { status: 400 });
   }
 

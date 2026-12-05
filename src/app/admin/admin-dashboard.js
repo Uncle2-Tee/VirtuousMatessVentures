@@ -9,6 +9,7 @@ import VisibilityIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { defaultProductCaution, defaultProductUsage, getProductSizePlaceholder, mergeProductCategories, productCategories } from "../../lib/catalog";
 import { notifyProductCatalogUpdate, subscribeToProductCatalogUpdates } from "../../lib/product-catalog-updates";
+import { ORDER_STATUS_OPTIONS, getOrderStatusLabel } from "../../lib/order-status";
 import { MAX_PRODUCT_PRICE } from "../../lib/products";
 import BrandWordmark from "../components/brand-wordmark";
 import SalesDashboard from "../sales/sales-dashboard";
@@ -21,6 +22,7 @@ const adminSections = [
   { id: "add-products", label: "Add Products" },
   { id: "manage-products", label: "Manage Products" },
   { id: "manage-categories", label: "Manage Categories" },
+  { id: "orders", label: "Orders" },
   { id: "sales-dashboard", label: "Sales Dashboard" },
   { id: "manage-password", label: "Manage Password" },
 ];
@@ -75,6 +77,13 @@ export default function AdminDashboard({ username }) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [databaseReady, setDatabaseReady] = useState(false);
   const [stockRefreshError, setStockRefreshError] = useState("");
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
+  const [ordersNotice, setOrdersNotice] = useState("");
+  const [updatingOrderIds, setUpdatingOrderIds] = useState({});
+  const orderStatusMutationVersion = useRef(0);
+  const orderStatusUpdatesInFlight = useRef(0);
   const [securityPanelOpen, setSecurityPanelOpen] = useState(false);
   const [credentialTarget, setCredentialTarget] = useState("admin");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -155,6 +164,47 @@ export default function AdminDashboard({ username }) {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [catalogueRetryKey]);
+
+  useEffect(() => {
+    if (activeSection !== "orders") return undefined;
+    let cancelled = false;
+    let requestInFlight = false;
+
+    async function loadOrders() {
+      if (cancelled || requestInFlight || orderStatusUpdatesInFlight.current > 0 || document.visibilityState === "hidden") return;
+      requestInFlight = true;
+      const requestVersion = orderStatusMutationVersion.current;
+      try {
+        const { orders: savedOrders } = await readApiResponse(await fetch("/api/admin/orders", { cache: "no-store" }));
+        if (!Array.isArray(savedOrders)) throw new Error("The orders response is invalid.");
+        if (!cancelled && requestVersion === orderStatusMutationVersion.current) {
+          setOrders(savedOrders);
+          setOrdersError("");
+        }
+      } catch (error) {
+        if (!cancelled && requestVersion === orderStatusMutationVersion.current) {
+          setOrdersError(error.message || "Could not load orders.");
+        }
+      } finally {
+        requestInFlight = false;
+        if (!cancelled) setOrdersLoading(false);
+      }
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadOrders();
+    };
+    void loadOrders();
+    const interval = window.setInterval(refreshWhenVisible, DASHBOARD_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [activeSection]);
 
   useEffect(() => {
     if (!securityPanelOpen || credentialTarget !== "sales") return undefined;
@@ -403,6 +453,34 @@ export default function AdminDashboard({ username }) {
     }
   }
 
+  async function updateOrderStatus(order, status) {
+    if (status === order.status || updatingOrderIds[order.id]) return;
+    setOrdersError("");
+    setOrdersNotice("");
+    setUpdatingOrderIds((current) => ({ ...current, [order.id]: true }));
+    orderStatusMutationVersion.current += 1;
+    orderStatusUpdatesInFlight.current += 1;
+    try {
+      const { order: savedOrder } = await readApiResponse(await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, status }),
+      }));
+      if (!savedOrder || savedOrder.id !== order.id) throw new Error("The updated order response is invalid.");
+      setOrders((current) => current.map((item) => item.id === savedOrder.id ? savedOrder : item));
+      setOrdersNotice(`Order #${order.id.slice(0, 8).toUpperCase()} updated to ${getOrderStatusLabel(savedOrder.status)}.`);
+    } catch (error) {
+      setOrdersError(error.message || "Could not update the order status.");
+    } finally {
+      orderStatusUpdatesInFlight.current -= 1;
+      setUpdatingOrderIds((current) => {
+        const next = { ...current };
+        delete next[order.id];
+        return next;
+      });
+    }
+  }
+
   function toggleSecurityPanel() {
     const nextOpen = !securityPanelOpen;
     setSecurityPanelOpen(nextOpen);
@@ -579,6 +657,58 @@ export default function AdminDashboard({ username }) {
       </div>
     </section>}
     {message && !databaseReady && <p className="database-warning" role="alert">{message} Check DATABASE_URL in your environment and run `npx prisma db push` if the schema has not been applied.</p>}
+    {activeSection === "orders" && <section className="admin-orders-panel" aria-labelledby="admin-orders-heading">
+      <header className="admin-orders-heading">
+        <div><p className="atelier-kicker">Store operations</p><h2 id="admin-orders-heading">Customer orders</h2></div>
+        <span>{orders.length} {orders.length === 1 ? "order" : "orders"} · Refreshes every 10 seconds</span>
+      </header>
+      <p className="admin-orders-instructions">Confirm Mobile Money transfers in your account before selecting “Payment received”. Status changes appear on customer and sales order cards after they refresh.</p>
+      {ordersError && <p className="admin-orders-feedback is-error" role="alert">{ordersError}</p>}
+      {ordersNotice && <p className="admin-orders-feedback" role="status">{ordersNotice}</p>}
+      {ordersLoading && orders.length === 0 && <p className="admin-orders-empty">Loading orders…</p>}
+      {!ordersLoading && !ordersError && orders.length === 0 && <p className="admin-orders-empty">No customer orders yet.</p>}
+      {orders.length > 0 && <div className="admin-orders-grid">
+        {orders.map((order) => (
+          <article className="admin-order-card" key={order.id}>
+            <header className="admin-order-card-heading">
+              <div><strong>Order #{order.id.slice(0, 8).toUpperCase()}</strong><time dateTime={order.created_at}>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</time></div>
+              <span className={`admin-order-status admin-order-status-${order.status}`}>{getOrderStatusLabel(order.status)}</span>
+            </header>
+            <div className="admin-order-customer">
+              <strong>{order.customer_name}</strong>
+              <a href={`tel:${order.phone}`}>{order.phone}</a>
+              {order.customer_email && <span>{order.customer_email}</span>}
+            </div>
+            <ul className="admin-order-items">
+              {order.items.map((item, index) => <li key={`${order.id}-${item.product_id || item.name}-${index}`}>
+                <span>{item.name} <small>× {item.quantity}</small></span>
+                <strong>{money.format(Number(item.line_total ?? Number(item.price) * item.quantity))}</strong>
+              </li>)}
+            </ul>
+            <div className="admin-order-card-footer">
+              <span>{order.payment_method === "momo" ? "Mobile Money" : order.payment_method.replaceAll("_", " ")}</span>
+              <strong>{money.format(order.total)}</strong>
+            </div>
+            <details className="admin-order-delivery">
+              <summary>Delivery details</summary>
+              <address>{order.shipping_address}</address>
+            </details>
+            <div className="admin-order-status-control">
+              <label htmlFor={`admin-order-status-${order.id}`}>Payment / order status</label>
+              <select
+                id={`admin-order-status-${order.id}`}
+                value={order.status}
+                onChange={(event) => void updateOrderStatus(order, event.target.value)}
+                disabled={Boolean(updatingOrderIds[order.id])}
+              >
+                {ORDER_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              {updatingOrderIds[order.id] && <small role="status">Saving status…</small>}
+            </div>
+          </article>
+        ))}
+      </div>}
+    </section>}
     {["add-products", "manage-products", "manage-categories"].includes(activeSection) && <section className={`dashboard-overview-grid admin-content-${activeSection}`} aria-label={activeSection === "add-products" ? "Add a product" : activeSection === "manage-products" ? "Manage products" : "Manage categories"}>
       <div className="dashboard-overview-left" hidden={activeSection !== "add-products"}>
       {stockRefreshError && <p className="database-warning" role="alert">Inventory could not be refreshed. The displayed stock may be out of date. {stockRefreshError}</p>}

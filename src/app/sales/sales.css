@@ -343,6 +343,7 @@
 .sales-order-number { color:var(--sales-ink); font-size:10px; font-weight:700; letter-spacing:.06em; }
 .sales-order-card-heading time { color:var(--sales-muted); font-size:9px; }
 .sales-order-status { flex:0 0 auto; padding:6px 8px; border-radius:999px; background:#fff1e7; color:#a54317; font-size:8px; font-weight:700; letter-spacing:.04em; }
+.sales-order-status-payment_review { background:#eaf5ec; color:#39714b; }
 .sales-order-status-processing { background:#edf3ff; color:#315b9a; }
 .sales-order-status-shipped { background:#f2edfa; color:#67508e; }
 .sales-order-status-delivered { background:#eaf5ec; color:#39714b; }

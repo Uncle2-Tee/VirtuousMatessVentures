@@ -14,7 +14,7 @@ Without `DATABASE_URL`, local development shows the sample product catalogue. Da
 
 ## Private admin workspace
 
-The admin workspace is intentionally unlinked from the storefront and excluded from search indexing. Its route is `/admin`. From the dashboard, admins can update the three home-page hero images by uploading replacements and saving the changes.
+The admin workspace is intentionally unlinked from the storefront and excluded from search indexing. Its route is `/admin`. The Orders page lets admins review customer orders and update payment/order status; changes are saved to the shared order record and appear on customer and sales order cards as those pages refresh. Confirm Mobile Money transfers before marking an order as payment received. Admins can also update the three home-page hero images by uploading replacements and saving the changes.
 
 Before using it, copy `.env.example` to `.env.local` and set the admin and PostgreSQL values:
 

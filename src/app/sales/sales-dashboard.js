@@ -4,20 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandWordmark from "../components/brand-wordmark";
+import { ORDER_STATUSES, getOrderStatusLabel } from "../../lib/order-status";
 import { getPriceForProductSize, getProductSizePrices } from "../../lib/products";
 
 const money = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 2 });
 const quantityFormatter = new Intl.NumberFormat("en-GH");
 const paymentLabels = { cash: "Cash", mobile_money: "Mobile Money", card: "Card" };
 const orderPaymentLabels = { momo: "Mobile Money", cash: "Cash", card: "Card" };
-const orderStatusLabels = {
-  awaiting_momo_payment: "Awaiting Mobile Money payment",
-  payment_review: "Awaiting processing",
-  processing: "Processing",
-  shipped: "Shipped",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-};
 const NEW_ORDER_STATUSES = new Set(["awaiting_momo_payment", "payment_review"]);
 const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
 
@@ -40,12 +33,12 @@ function formatOrderTime(value) {
 }
 
 function OnlineOrderCard({ order }) {
-  const statusLabel = orderStatusLabels[order.status] || order.status.replaceAll("_", " ");
+  const statusLabel = getOrderStatusLabel(order.status);
 
   return <article className="sales-order-card">
     <header className="sales-order-card-heading">
       <div><span className="sales-order-number">Order #{order.id.slice(0, 8).toUpperCase()}</span><time dateTime={order.created_at}>{formatOrderTime(order.created_at)}</time></div>
-      <span className={`sales-order-status sales-order-status-${orderStatusLabels[order.status] ? order.status : "other"}`}>{statusLabel}</span>
+      <span className={`sales-order-status sales-order-status-${ORDER_STATUSES.has(order.status) ? order.status : "other"}`}>{statusLabel}</span>
     </header>
     <div className="sales-order-customer"><strong>{order.customer_name}</strong><span>{order.phone}</span></div>
     <ul className="sales-order-items">{order.items.map((item, index) => (
