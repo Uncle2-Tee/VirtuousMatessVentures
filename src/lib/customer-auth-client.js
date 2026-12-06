@@ -1,5 +1,7 @@
 import { publishCustomerSession, subscribeToCustomerSession } from "./customer-session";
 
+const CUSTOMER_SESSION_RETRY_DELAYS = [250, 750, 1500];
+
 async function request(path, { method = "GET", body } = {}) {
   const response = await fetch(path, {
     method,
@@ -17,8 +19,18 @@ async function request(path, { method = "GET", body } = {}) {
   return result;
 }
 
+async function requestCustomerSession(attempt = 0) {
+  try {
+    return await request("/api/auth/session");
+  } catch (error) {
+    if (!(error instanceof TypeError) || attempt >= CUSTOMER_SESSION_RETRY_DELAYS.length) throw error;
+    await new Promise((resolve) => setTimeout(resolve, CUSTOMER_SESSION_RETRY_DELAYS[attempt]));
+    return requestCustomerSession(attempt + 1);
+  }
+}
+
 export async function getCustomerSession() {
-  const { session } = await request("/api/auth/session");
+  const { session } = await requestCustomerSession();
   return session;
 }
 

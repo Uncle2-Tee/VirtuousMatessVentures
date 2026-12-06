@@ -762,9 +762,12 @@
   outline-offset:2px;
 }
 .category-create-controls button {
-  min-width:82px;
+  width:max-content;
+  min-width:0;
+  max-width:100%;
+  justify-self:start;
   min-height:44px;
-  padding:0 14px;
+  padding:0 16px;
   border:1px solid var(--system-button);
   border-radius:9px;
   background:var(--atelier-gradient-action);
@@ -818,14 +821,12 @@
 .category-removal-heading h3 { margin:0; color:var(--atelier-ink); font-size:16px; font-weight:750; }
 .category-removal-dialog p { margin:0; color:var(--atelier-muted); font-size:12px; line-height:1.55; }
 .category-removal-close { display:grid; flex:none; width:32px; height:32px; place-items:center; border:1px solid var(--atelier-line); border-radius:9px; background:#fff; color:var(--atelier-muted); font-size:20px; }
-.category-removal-label { color:var(--atelier-muted); font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
-.category-removal-select { width:100%; min-height:42px; padding:0 12px; border:1px solid var(--atelier-line); border-radius:9px; background:#fff; color:var(--atelier-ink); font-size:12px; }
 .category-removal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:5px; }
 .category-removal-actions button { min-height:38px; padding:0 13px; border:1px solid var(--atelier-line); border-radius:9px; background:#fff; color:var(--atelier-ink); font-size:11px; font-weight:700; }
 .category-removal-actions button.confirm { border-color:#a13b2c; background:#a13b2c; color:#fff; }
 .category-removal-actions button:hover:not(:disabled) { border-color:var(--system-button); }
 .category-removal-actions button.confirm:hover:not(:disabled) { border-color:#852d22; background:#852d22; }
-.category-removal-dialog button:focus-visible,.category-removal-select:focus-visible { outline:2px solid rgba(249,115,22,.45); outline-offset:2px; }
+.category-removal-dialog button:focus-visible { outline:2px solid rgba(249,115,22,.45); outline-offset:2px; }
 .category-removal-dialog button:disabled { opacity:.55; cursor:not-allowed; }
 
 .dashboard-mobile-menu { display:none; position:relative; }
@@ -1126,8 +1127,8 @@
   line-height:1.5;
 }
 .admin-orders-feedback.is-error { border-color:#e2c1b9; background:#fff4f1; color:#8d3f32; }
-.admin-orders-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.admin-order-card { min-width:0; padding:17px; border:1px solid #eadfd3; border-radius:10px; background:linear-gradient(145deg,#fffaf4 0%,#fff 76%); box-shadow:0 5px 16px rgba(107,73,43,.06); }
+.admin-orders-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); align-items:start; gap:14px; }
+.admin-order-card { width:100%; min-width:0; padding:17px; overflow-wrap:anywhere; border:1px solid #eadfd3; border-radius:16px; background:linear-gradient(145deg,#fffaf4 0%,#fff 76%); box-shadow:0 5px 16px rgba(107,73,43,.06); }
 .admin-order-card:nth-child(4n+2) { border-color:#d9e5d9; background:linear-gradient(145deg,#f4f9f2 0%,#fff 76%); }
 .admin-order-card:nth-child(4n+3) { border-color:#d9e1ef; background:linear-gradient(145deg,#f4f7fc 0%,#fff 76%); }
 .admin-order-card:nth-child(4n+4) { border-color:#e2dced; background:linear-gradient(145deg,#f8f5fb 0%,#fff 76%); }

@@ -10,7 +10,6 @@ import VisibilityOffIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { defaultProductCaution, defaultProductUsage, getProductSizePlaceholder, mergeProductCategories, productCategories } from "../../lib/catalog";
 import { notifyProductCatalogUpdate, subscribeToProductCatalogUpdates } from "../../lib/product-catalog-updates";
 import { ORDER_STATUS_OPTIONS, getOrderStatusLabel } from "../../lib/order-status";
-import { getPaymentStatusLabel, PAYMENT_STATUS_OPTIONS } from "../../lib/payment-status";
 import { MAX_PRODUCT_PRICE } from "../../lib/products";
 import BrandWordmark from "../components/brand-wordmark";
 import SalesDashboard from "../sales/sales-dashboard";
@@ -298,49 +297,32 @@ export default function AdminDashboard({ username }) {
 
   function requestCategoryRemoval(categoryName) {
     if (!databaseReady || categorySaving || categoryRemoving) return;
-    const categoryKey = categoryName.toLowerCase();
-    const destinations = categories.filter((category) => category.toLowerCase() !== categoryKey);
-    const productCount = products.filter((product) => product.category.toLowerCase() === categoryKey).length;
-    if (productCount > 0 && destinations.length === 0) {
-      setMessage("Add another category before removing this one so its products have a destination.");
-      return;
-    }
-    setCategoryRemoval({ name: categoryName, replacementCategory: destinations[0] || "" });
+    setCategoryRemoval({ name: categoryName });
   }
 
   async function removeCategory() {
     if (!categoryRemoval || !databaseReady || categorySaving || categoryRemoving) return;
-    const { name, replacementCategory } = categoryRemoval;
+    const { name } = categoryRemoval;
     const categoryKey = name.toLowerCase();
-    const productsToMove = products.filter((product) => product.category.toLowerCase() === categoryKey);
-    if (productsToMove.length > 0 && !replacementCategory) {
-      setMessage("Choose a destination category for the products.");
-      return;
-    }
+    const productsToDelete = products.filter((product) => product.category.toLowerCase() === categoryKey);
 
     setCategoryRemoving(name);
     try {
-      const { category, movedProducts = 0, replacementCategory: destinationName } = await readApiResponse(await fetch("/api/admin/categories", {
+      const { category, deletedProducts = productsToDelete.length } = await readApiResponse(await fetch("/api/admin/categories", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          ...(productsToMove.length > 0 ? { replacementCategory } : {}),
-        }),
+        body: JSON.stringify({ name }),
       }));
       setCategories((current) => current.filter((name) => name.toLowerCase() !== category.toLowerCase()));
       const remainingCategories = categories.filter((name) => name.toLowerCase() !== category.toLowerCase());
-      const nextFormCategory = destinationName || remainingCategories[0] || "";
-      setProducts((current) => current.map((product) =>
-        destinationName && product.category.toLowerCase() === category.toLowerCase()
-          ? { ...product, category: destinationName }
-          : product));
+      const nextFormCategory = remainingCategories[0] || "";
+      setProducts((current) => current.filter((product) => product.category.toLowerCase() !== category.toLowerCase()));
       setForm((current) => current.category.toLowerCase() === category.toLowerCase()
         ? { ...current, category: nextFormCategory }
         : current);
       setProductCategoryDrafts((current) => {
         const next = { ...current };
-        for (const product of productsToMove) delete next[product.id];
+        for (const product of productsToDelete) delete next[product.id];
         for (const [productId, draft] of Object.entries(next)) {
           if (draft.toLowerCase() === category.toLowerCase()) delete next[productId];
         }
@@ -348,7 +330,7 @@ export default function AdminDashboard({ username }) {
       });
       setCategoryRemoval(null);
       notifyProductCatalogUpdate();
-      setMessage(`${category} has been removed.${movedProducts > 0 ? ` ${movedProducts} ${movedProducts === 1 ? "product was" : "products were"} moved to ${destinationName}.` : ""}`);
+      setMessage(`${category} category deleted${deletedProducts > 0 ? ` with ${deletedProducts} ${deletedProducts === 1 ? "product" : "products"}.` : "."}`);
     } catch (error) { setMessage(error.message); }
     finally { setCategoryRemoving(""); }
   }
@@ -456,8 +438,8 @@ export default function AdminDashboard({ username }) {
     }
   }
 
-  async function updateOrder(order, field, value, currentValue, label) {
-    if (value === currentValue || updatingOrderIds[order.id]) return;
+  async function updateOrderStatus(order, status) {
+    if (status === order.status || updatingOrderIds[order.id]) return;
     setOrdersError("");
     setOrdersNotice("");
     setUpdatingOrderIds((current) => ({ ...current, [order.id]: true }));
@@ -467,12 +449,11 @@ export default function AdminDashboard({ username }) {
       const { order: savedOrder } = await readApiResponse(await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: order.id, [field]: value }),
+        body: JSON.stringify({ orderId: order.id, status }),
       }));
       if (!savedOrder || savedOrder.id !== order.id) throw new Error("The updated order response is invalid.");
       setOrders((current) => current.map((item) => item.id === savedOrder.id ? savedOrder : item));
-      const savedValue = field === "paymentStatus" ? savedOrder.payment_status : savedOrder.status;
-      setOrdersNotice(`Order #${order.id.slice(0, 8).toUpperCase()} ${label} updated to ${field === "paymentStatus" ? getPaymentStatusLabel(savedValue) : getOrderStatusLabel(savedValue)}.`);
+      setOrdersNotice(`Order #${order.id.slice(0, 8).toUpperCase()} fulfillment status updated to ${getOrderStatusLabel(savedOrder.status)}.`);
     } catch (error) {
       setOrdersError(error.message || "Could not update the order status.");
     } finally {
@@ -483,14 +464,6 @@ export default function AdminDashboard({ username }) {
         return next;
       });
     }
-  }
-
-  function updateOrderStatus(order, status) {
-    return updateOrder(order, "status", status, order.status, "order status");
-  }
-
-  function updatePaymentStatus(order, paymentStatus) {
-    return updateOrder(order, "paymentStatus", paymentStatus, order.payment_status, "payment status");
   }
 
   function toggleSecurityPanel() {
@@ -700,18 +673,6 @@ export default function AdminDashboard({ username }) {
               <span>{order.payment_method === "momo" ? "Mobile Money" : order.payment_method.replaceAll("_", " ")}</span>
               <strong>{money.format(order.total)}</strong>
             </div>
-            <div className="admin-order-status-control">
-              <label htmlFor={`admin-order-payment-status-${order.id}`}>Payment status</label>
-              <select
-                id={`admin-order-payment-status-${order.id}`}
-                value={order.payment_status}
-                onChange={(event) => void updatePaymentStatus(order, event.target.value)}
-                disabled={Boolean(updatingOrderIds[order.id])}
-              >
-                {PAYMENT_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-              {updatingOrderIds[order.id] && <small role="status">Saving status…</small>}
-            </div>
             <details className="admin-order-delivery">
               <summary>Delivery details</summary>
               <address>{order.shipping_address}</address>
@@ -823,7 +784,7 @@ export default function AdminDashboard({ username }) {
                   onClick={() => requestCategoryRemoval(category)}
                   disabled={!databaseReady || categorySaving || Boolean(categoryRemoving)}
                   aria-label={`Remove ${category} category`}
-                  title={productCount ? `Move ${productCount} ${productCount === 1 ? "product" : "products"} and remove ${category}` : `Remove ${category}`}
+                  title={productCount ? `Delete ${productCount} ${productCount === 1 ? "product" : "products"} and ${category}` : `Delete ${category}`}
                 >
                   {isRemoving ? "…" : <DeleteOutlineIcon fontSize="small" />}
                 </button>
@@ -833,8 +794,7 @@ export default function AdminDashboard({ username }) {
         </section>
         {categoryRemoval && activeSection === "manage-categories" && (() => {
           const categoryKey = categoryRemoval.name.toLowerCase();
-          const productsToMove = products.filter((product) => product.category.toLowerCase() === categoryKey);
-          const destinationCategories = categories.filter((category) => category.toLowerCase() !== categoryKey);
+          const productsToDelete = products.filter((product) => product.category.toLowerCase() === categoryKey);
           return <div className="category-removal-backdrop">
             <section
               className="category-removal-dialog"
@@ -844,7 +804,7 @@ export default function AdminDashboard({ username }) {
               aria-describedby="category-removal-description"
             >
               <div className="category-removal-heading">
-                <h3 id="category-removal-title">Remove {categoryRemoval.name}?</h3>
+                <h3 id="category-removal-title">Delete {categoryRemoval.name}?</h3>
                 <button
                   type="button"
                   className="category-removal-close"
@@ -854,30 +814,19 @@ export default function AdminDashboard({ username }) {
                 >×</button>
               </div>
               <p id="category-removal-description">
-                {productsToMove.length > 0
-                  ? `${productsToMove.length} ${productsToMove.length === 1 ? "product is" : "products are"} currently in this category. Choose where to move ${productsToMove.length === 1 ? "it" : "them"} before removing the category.`
+                {productsToDelete.length > 0
+                  ? `This will permanently delete every product in this category along with the category. This action cannot be undone.`
                   : "This category has no products and will be removed from the storefront filters."}
               </p>
-              {productsToMove.length > 0 && <label className="category-removal-label" htmlFor="category-removal-destination">Move products to</label>}
-              {productsToMove.length > 0 && <select
-                id="category-removal-destination"
-                className="category-removal-select"
-                value={categoryRemoval.replacementCategory}
-                onChange={(event) => setCategoryRemoval((current) => current
-                  ? { ...current, replacementCategory: event.target.value }
-                  : current)}
-              >
-                {destinationCategories.map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>}
               <div className="category-removal-actions">
                 <button type="button" onClick={() => setCategoryRemoval(null)} disabled={Boolean(categoryRemoving)}>Cancel</button>
                 <button
                   type="button"
                   className="confirm"
                   onClick={removeCategory}
-                  disabled={Boolean(categoryRemoving) || (productsToMove.length > 0 && !categoryRemoval.replacementCategory)}
+                  disabled={Boolean(categoryRemoving)}
                 >
-                  {categoryRemoving ? "Removing…" : productsToMove.length > 0 ? "Move products & remove" : "Remove category"}
+                  {categoryRemoving ? "Deleting…" : productsToDelete.length > 0 ? "Delete category & products" : "Delete category"}
                 </button>
               </div>
             </section>

@@ -63,13 +63,9 @@ export async function DELETE(request) {
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: "The PostgreSQL database is not configured." }, { status: 503 });
 
   let name;
-  let replacementCategory;
-  let hasReplacementCategory = false;
   try {
     const body = await request.json();
     name = normalizeProductCategoryName(body?.name);
-    hasReplacementCategory = Object.hasOwn(body ?? {}, "replacementCategory");
-    replacementCategory = normalizeProductCategoryName(body?.replacementCategory);
   } catch {
     return NextResponse.json({ error: "Invalid category data." }, { status: 400 });
   }
@@ -79,9 +75,6 @@ export async function DELETE(request) {
   }
   if (name.toLowerCase() === "all") {
     return NextResponse.json({ error: "\"All\" is reserved for the unfiltered category view." }, { status: 409 });
-  }
-  if (hasReplacementCategory && (!replacementCategory || replacementCategory.length > 50 || replacementCategory.toLowerCase() === "all")) {
-    return NextResponse.json({ error: "Choose a valid destination category." }, { status: 400 });
   }
 
   try {
@@ -96,39 +89,9 @@ export async function DELETE(request) {
       }
 
       const categoryName = category?.name || defaultName;
-      const productCount = await transaction.product.count({
+      const deleteResult = await transaction.product.deleteMany({
         where: { category: { equals: categoryName, mode: "insensitive" } },
       });
-      let movedProducts = 0;
-      let destinationName = "";
-
-      if (productCount > 0) {
-        if (!hasReplacementCategory) {
-          return {
-            status: 409,
-            error: `${categoryName} is used by ${productCount} ${productCount === 1 ? "product" : "products"}. Choose a destination category.`,
-          };
-        }
-
-        const destination = await transaction.productCategory.findUnique({
-          where: { normalizedName: replacementCategory.toLowerCase() },
-          select: { name: true, isActive: true },
-        });
-        const defaultDestination = productCategories.find((item) => item.toLowerCase() === replacementCategory.toLowerCase());
-        if ((!destination && !defaultDestination) || (destination && !destination.isActive)) {
-          return { status: 409, error: "Choose an active destination category." };
-        }
-        destinationName = destination?.name || defaultDestination;
-        if (destinationName.toLowerCase() === categoryName.toLowerCase()) {
-          return { status: 409, error: "Choose a different destination category." };
-        }
-
-        const moveResult = await transaction.product.updateMany({
-          where: { category: { equals: categoryName, mode: "insensitive" } },
-          data: { category: destinationName, updatedAt: new Date() },
-        });
-        movedProducts = moveResult.count;
-      }
 
       if (category) {
         await transaction.productCategory.update({
@@ -140,7 +103,7 @@ export async function DELETE(request) {
           data: { name: categoryName, normalizedName: categoryName.toLowerCase(), isActive: false },
         });
       }
-      return { category: categoryName, movedProducts, replacementCategory: destinationName, ok: true };
+      return { category: categoryName, deletedProducts: deleteResult.count, ok: true };
     });
 
     if (result.status) return NextResponse.json({ error: result.error }, { status: result.status });

@@ -32,7 +32,7 @@ You can generate a suitable session secret with:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Set `DATABASE_URL` and `DIRECT_URL` to PostgreSQL connection strings. For Supabase-hosted PostgreSQL, use the pooler connection on port `6543` with `pgbouncer=true` for `DATABASE_URL`, and port `5432` for `DIRECT_URL`. The application defaults Prisma's connection pool to five connections to handle concurrent requests; you can set `connection_limit` in `DATABASE_URL` to override this. URL-encode reserved characters in the password (for example, `@` becomes `%40`). Apply the Prisma schema, row-level security settings, and generate its client with:
+Set `DATABASE_URL` and `DIRECT_URL` to PostgreSQL connection strings. For Supabase-hosted PostgreSQL, use the pooler connection on port `6543` with `pgbouncer=true` for `DATABASE_URL`, and port `5432` for `DIRECT_URL`. Local development uses `DIRECT_URL` when it is configured, falling back to `DATABASE_URL`; production uses the pooled `DATABASE_URL`. The application defaults Prisma's connection pool to five connections to handle concurrent requests; you can set `connection_limit` in `DATABASE_URL` to override this. URL-encode reserved characters in the password (for example, `@` becomes `%40`). Apply the Prisma schema, row-level security settings, and generate its client with:
 
 ```bash
 npx prisma db push

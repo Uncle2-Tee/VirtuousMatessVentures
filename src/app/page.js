@@ -92,6 +92,8 @@ export default function Home() {
   const [checkoutPendingAuth, setCheckoutPendingAuth] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState({ customerName: null, customerEmail: "", phone: "", shippingAddress: "", city: "" });
   const [checkoutError, setCheckoutError] = useState("");
+  const [momoNumberCopied, setMomoNumberCopied] = useState(false);
+  const momoCopiedTimerRef = useRef(null);
   const [orderSubmitting, setOrderSubmitting] = useState(false);
   const [placedOrderId, setPlacedOrderId] = useState("");
   const [selectedProductSize, setSelectedProductSize] = useState("");
@@ -111,6 +113,9 @@ export default function Home() {
   useEffect(() => {
     const readyTimer = window.setTimeout(() => setLoaded(true), 0);
     return () => window.clearTimeout(readyTimer);
+  }, []);
+  useEffect(() => () => {
+    if (momoCopiedTimerRef.current !== null) window.clearTimeout(momoCopiedTimerRef.current);
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -422,6 +427,7 @@ export default function Home() {
   };
   const openCheckout = () => {
     setCheckoutError("");
+    setMomoNumberCopied(false);
     setPlacedOrderId("");
     if (customerSession?.user?.id) {
       setCheckoutDetails((current) => ({
@@ -448,6 +454,7 @@ export default function Home() {
     }
     setOrderSubmitting(true);
     setCheckoutError("");
+    setMomoNumberCopied(false);
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -474,9 +481,13 @@ export default function Home() {
       setOrderSubmitting(false);
     }
   };
-  const callMomoPayment = async (event) => {
-    event.preventDefault();
+  const copyMomoPaymentNumber = async () => {
     setCheckoutError("");
+    setMomoNumberCopied(false);
+    if (momoCopiedTimerRef.current !== null) {
+      window.clearTimeout(momoCopiedTimerRef.current);
+      momoCopiedTimerRef.current = null;
+    }
     try {
       let copied = false;
       if (navigator.clipboard?.writeText) {
@@ -507,7 +518,11 @@ export default function Home() {
       setCheckoutError("Could not copy the payment number. Allow clipboard access and try again.");
       return;
     }
-    window.location.href = `tel:${momoPaymentNumber}`;
+    setMomoNumberCopied(true);
+    momoCopiedTimerRef.current = window.setTimeout(() => {
+      setMomoNumberCopied(false);
+      momoCopiedTimerRef.current = null;
+    }, 2000);
   };
   const saveDeliveryDetails = async (deliveryAddress, deliveryCity) => {
     if (!customerSession?.user?.id) return;
@@ -518,6 +533,11 @@ export default function Home() {
         body: JSON.stringify({ deliveryAddress, deliveryCity }),
       });
       const body = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        setCustomerSession(null);
+        setCheckoutError("Your sign-in session expired. Please sign in again before placing your order.");
+        return;
+      }
       if (!response.ok) throw new Error(body.error || "Could not save delivery details.");
       setCustomerSession((current) => current ? { ...current, user: body.user } : current);
     } catch (error) {
@@ -527,7 +547,7 @@ export default function Home() {
 
   const customerAccount = <CustomerAccount key={customerSession?.user?.id || "signed-out"} session={customerSession} authChecked={authChecked} onSignInSuccess={handleSignInSuccess} onAccountUpdated={handleAccountUpdated} activeSection={activeAccountSection} onSelectSection={selectAccountSection} onBackToSections={() => setMobileAccountSectionOpen(false)} mobileSectionOpen={mobileAccountSectionOpen} wishlistProducts={wishlistProducts} onAddToCart={addToCart} onRemoveFromWishlist={removeFromWishlist} onOpenCart={() => setCartOpen(true)} cartCount={cartCount} refreshKey={ordersVersion} />;
 
-  return <main className={`page-view page-${activeView}${mobileAccountSectionOpen ? " mobile-account-section-open" : ""}`}>
+  return <main className={`page-view page-${activeView}${mobileAccountSectionOpen ? " mobile-account-section-open" : ""}${isCartOpen ? " cart-open" : ""}${showCheckout ? " checkout-open" : ""}`}>
     <header className="site-header"><button className="brand brand-mark" type="button" onClick={() => navigateTo("home")} aria-label="Virtuous Matess Ventures home"><BrandWordmark /></button><nav className="main-nav" aria-label="Main navigation"><button className={activeView === "home" ? "active" : ""} onClick={() => navigateTo("home")}>Home</button><button className={activeView === "shop" ? "active" : ""} onClick={() => navigateTo("shop")}>Shop</button><button className={activeView === "categories" ? "active" : ""} onClick={() => navigateTo("categories")}>Categories</button><button className={activeView === "about" ? "active" : ""} onClick={() => navigateTo("about")}>About</button></nav><div className="header-actions">{(activeView === "shop" || activeView === "categories") && <button className="icon-button catalog-search-toggle" type="button" onClick={() => setCatalogSearchOpen((open) => !open)} aria-label={catalogSearchOpen ? "Close product search" : "Search products"} aria-expanded={catalogSearchOpen}><Icon name="search" size={19} /></button>}<button className="icon-button mobile-wishlist-toggle" onClick={openWishlist} aria-label={`Wishlist, ${wishlistProducts.length} saved items`}><Icon name="heart" /></button><button className="icon-button account-toggle" onClick={() => navigateTo("account")} aria-label="Account"><Icon name="user" /></button><button className="bag-button" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cartCount} items`}><Icon name="bag" /><b>{cartCount}</b></button></div>{catalogSearchOpen && (activeView === "shop" || activeView === "categories") && <div className="catalog-search-popover"><Icon name="search" size={18} /><input ref={catalogSearchInput} id="catalog-search" type="search" aria-label="Search products by name or category" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search products" /><button type="button" onClick={() => setCatalogSearchOpen(false)} aria-label="Close product search"><Icon name="close" size={18} /></button></div>}</header>
     <nav className="mobile-bottom-nav" aria-label="Quick navigation"><button className={activeView === "home" ? "active" : ""} onClick={() => navigateTo("home")} aria-current={activeView === "home" ? "page" : undefined}><Icon name="home" size={20} /><span>Home</span></button><button className={activeView === "shop" ? "active" : ""} onClick={() => navigateTo("shop")} aria-current={activeView === "shop" ? "page" : undefined}><Icon name="shop" size={20} /><span>Shop</span></button><button className={activeView === "categories" ? "active" : ""} onClick={() => navigateTo("categories")} aria-current={activeView === "categories" ? "page" : undefined}><Icon name="shop" size={20} /><span>Categories</span></button><button className={activeView === "about" ? "active" : ""} onClick={() => navigateTo("about")} aria-current={activeView === "about" ? "page" : undefined}><Icon name="info" size={20} /><span>About</span></button><button className={activeView === "account" ? "active" : ""} onClick={() => navigateTo("account")} aria-current={activeView === "account" ? "page" : undefined}><Icon name="user" size={20} /><span>Account</span></button></nav>
     {activeView === "account" && customerAccount}
@@ -643,27 +663,54 @@ export default function Home() {
     {activeView === "account" && customerSession && mobileAccountSectionOpen && <button className="account-mobile-back" onClick={() => setMobileAccountSectionOpen(false)}>← Back to account sections</button>}
     <footer className="landing-footer"><p>© 2026 Virtuous Matess Ventures</p><p>Made with intention</p></footer>
     {toast && <div className="toast"><span><Icon name="check" size={17} /></span>{toast}</div>}
-    {isCartOpen && <><button className="modal-backdrop" onClick={() => setCartOpen(false)} aria-label="Close cart" /><aside className="cart-drawer" aria-modal="true" role="dialog" aria-label="Your shopping cart"><div className="drawer-header"><h2>Your cart <span>({cartCount})</span></h2><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Close cart"><Icon name="close" /></button></div>{cart.length ? <><div className="cart-items">{cart.map((item) => <div className="cart-item" key={cartLineKey(item)}><span className="cart-image" style={{ backgroundImage: `url(${item.image})` }} /><div><p className="eyebrow">{item.category}</p><h3>{item.name}</h3><p>{item.size} · {money.format(item.price)}</p><div className="quantity"><button onClick={() => updateQuantity(item.id, item.size, -1)} aria-label={`Decrease ${item.name} size ${item.size}`}><Icon name="minus" size={14} /></button><span>{item.quantity}</span><button onClick={() => updateQuantity(item.id, item.size, 1)} aria-label={`Increase ${item.name} size ${item.size}`} disabled={Number.isInteger(item.stockQuantity) && cart.filter((line) => line.id === item.id).reduce((total, line) => total + line.quantity, 0) >= item.stockQuantity}><Icon name="plus" size={14} /></button></div></div><button className="remove-button" onClick={() => updateQuantity(item.id, item.size, -item.quantity)}>Remove</button></div>)}</div><div className="cart-summary"><p><span>Subtotal</span><b>{money.format(subtotal)}</b></p><p className="total"><span>Total</span><b>{money.format(subtotal + shipping)}</b></p><button className="primary-button wide" onClick={openCheckout}>Secure checkout <Icon name="arrow" size={18} /></button><small><Icon name="shield" size={14} /> Delivery details first · sign in required before payment</small></div></> : <div className="cart-empty"><div className="empty-bag"><Icon name="bag" size={28} /></div><h3>Your cart is waiting.</h3><p>Add an essential to begin your ritual.</p><button className="primary-button" onClick={() => { setCartOpen(false); navigateTo("shop"); }}>Shop collection <Icon name="arrow" size={18} /></button></div>}</aside></>}
+    {isCartOpen && <><button className="modal-backdrop cart-modal-backdrop" onClick={() => setCartOpen(false)} aria-label="Close cart" /><aside className="cart-drawer" aria-modal="true" role="dialog" aria-label="Your shopping cart"><div className="drawer-header"><h2>Your cart <span>({cartCount})</span></h2><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Close cart"><Icon name="close" /></button></div>{cart.length ? <><div className="cart-items">{cart.map((item) => <div className="cart-item" key={cartLineKey(item)}><span className="cart-image" style={{ backgroundImage: `url(${item.image})` }} /><div><p className="eyebrow">{item.category}</p><h3>{item.name}</h3><p>{item.size} · {money.format(item.price)}</p><div className="quantity"><button onClick={() => updateQuantity(item.id, item.size, -1)} aria-label={`Decrease ${item.name} size ${item.size}`}><Icon name="minus" size={14} /></button><span>{item.quantity}</span><button onClick={() => updateQuantity(item.id, item.size, 1)} aria-label={`Increase ${item.name} size ${item.size}`} disabled={Number.isInteger(item.stockQuantity) && cart.filter((line) => line.id === item.id).reduce((total, line) => total + line.quantity, 0) >= item.stockQuantity}><Icon name="plus" size={14} /></button></div></div><button className="remove-button" onClick={() => updateQuantity(item.id, item.size, -item.quantity)}>Remove</button></div>)}</div><div className="cart-summary"><p><span>Subtotal</span><b>{money.format(subtotal)}</b></p><p className="total"><span>Total</span><b>{money.format(subtotal + shipping)}</b></p><button className="primary-button wide" onClick={openCheckout}>Secure checkout <Icon name="arrow" size={18} /></button><small><Icon name="shield" size={14} /> Delivery details first · sign in required before payment</small></div></> : <div className="cart-empty"><div className="empty-bag"><Icon name="bag" size={28} /></div><h3>Your cart is waiting.</h3><p>Add an essential to begin your ritual.</p><button className="primary-button" onClick={() => { setCartOpen(false); navigateTo("shop"); }}>Shop collection <Icon name="arrow" size={18} /></button></div>}</aside></>}
     {productDetail && <><button className="modal-backdrop" onClick={() => setProductDetail(null)} aria-label="Close product details" /><div className="product-modal" role="dialog" aria-modal="true" aria-label={productDetail.name}><button className="icon-button close-modal" onClick={() => setProductDetail(null)} aria-label="Close product details"><Icon name="close" /></button><div className="modal-product-image" style={{ backgroundImage: `url(${productDetail.image})` }} /><div className="modal-product-panel"><div className="modal-product-copy"><p className="eyebrow">{productDetail.category}</p><h2>{productDetail.name}</h2><label className="product-size-choice">Choose a size<select value={selectedProductSize} onChange={(event) => setSelectedProductSize(event.target.value)}>{getProductSizePrices(productDetail).map((option) => <option key={option.size} value={option.size}>{option.size} · {money.format(Number(option.price))}</option>)}</select></label><p className="modal-price">{money.format(getPriceForProductSize(productDetail, selectedProductSize) ?? productDetail.price)} <span>· {selectedProductSize}</span></p><button className="account-text-action product-modal-wishlist" onClick={() => toggleWishlist(productDetail)}><Icon name={wishlist.includes(productDetail.id) ? "favorite" : "heart"} size={17} /> {wishlist.includes(productDetail.id) ? "Saved to wishlist" : "Save to wishlist"}</button><section className="product-guide" aria-label="Product guide"><h3>Product Guide</h3><details open><summary>Product Description</summary><p>{productDetail.description || "Product information is not available yet."}</p></details></section></div><div className="modal-product-actions"><button className="primary-button wide" onClick={() => { addToCart(productDetail, selectedProductSize); setProductDetail(null); setCartOpen(true); }} disabled={Number.isInteger(productDetail.stockQuantity) && productDetail.stockQuantity <= 0}>{Number.isInteger(productDetail.stockQuantity) && productDetail.stockQuantity <= 0 ? "Out of stock" : <>Add to cart <Icon name="bag" size={18} /></>}</button><p className="detail-note"><Icon name="shield" size={17} /> Thoughtfully formulated. Always cruelty-free.</p></div></div></div></>}
     {showCheckout && (
       <>
-        <button className="modal-backdrop" onClick={() => setShowCheckout(false)} aria-label="Close checkout" />
-        <section className="checkout-modal checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
-          <button className="icon-button close-modal" onClick={() => setShowCheckout(false)} aria-label="Close checkout"><Icon name="close" /></button>
-          <header className="checkout-heading">
+        <button className="modal-backdrop checkout-modal-backdrop" onClick={() => setShowCheckout(false)} aria-label="Close checkout" />
+        <section className={`checkout-modal checkout-dialog${placedOrderId ? " checkout-confirmation-dialog" : ""}`} role="dialog" aria-modal="true" aria-labelledby={placedOrderId ? undefined : "checkout-title"} aria-label={placedOrderId ? "Order confirmation" : undefined}>
+          <button className="icon-button close-modal" onClick={() => setShowCheckout(false)} aria-label={placedOrderId ? "Close order confirmation" : "Close checkout"}><Icon name="close" /></button>
+          {!placedOrderId && <header className="checkout-heading">
             <p className="eyebrow">Virtuous Matess Ventures</p>
             <h2 id="checkout-title">Checkout</h2>
-          </header>
+          </header>}
           {placedOrderId ? (
             <div className="checkout-success">
-              <p className="eyebrow">Order received · #{placedOrderId.slice(0, 8).toUpperCase()}</p>
-              <h3>Thank you for your order.</h3>
-              <p>To pay with Mobile Money, click the button below.</p>
-              <a className="primary-button wide checkout-call-link" href={`tel:${momoPaymentNumber}`} onClick={callMomoPayment}>
-                Pay with momo {momoPaymentNumber} <Icon name="arrow" size={18} />
-              </a>
-              {checkoutError && <p className="form-error" role="alert">{checkoutError}</p>}
-              <small>We’ll confirm your payment before processing the order.</small>
+              <header className="checkout-success-header">
+                <p className="checkout-order-reference"><span>Order</span><strong>#{placedOrderId.slice(0, 8).toUpperCase()}</strong></p>
+                <h3>Complete your payment</h3>
+                <p>Use Mobile Money to continue your order.</p>
+              </header>
+              <section className="checkout-payment-form" aria-labelledby="checkout-payment-heading">
+                <div className="checkout-payment-form-heading">
+                  <span aria-hidden="true">01</span>
+                  <div>
+                    <h4 id="checkout-payment-heading">Mobile Money payment</h4>
+                    <p>Send your payment to this number.</p>
+                  </div>
+                </div>
+                <div className="checkout-payment-number-section">
+                  <p className="checkout-payment-label">Mobile Money number</p>
+                  <div className="checkout-payment-number-wrap">
+                    <button
+                      type="button"
+                      className="checkout-payment-number"
+                      aria-label={`Copy Mobile Money number ${momoPaymentNumber}`}
+                      title="Click to copy"
+                      onClick={copyMomoPaymentNumber}
+                    >
+                      <span className="checkout-payment-number-value">{momoPaymentNumber}</span>
+                      <span className="checkout-payment-number-hint">Tap number to copy</span>
+                    </button>
+                  </div>
+                  {momoNumberCopied && <p className="checkout-copy-status" role="status" aria-live="polite">Mobile Money number copied.</p>}
+                </div>
+                {checkoutError && <p className="form-error" role="alert">{checkoutError}</p>}
+                <a className="primary-button wide checkout-call-link" href={`tel:${momoPaymentNumber}`}>
+                  Pay with momo <Icon name="arrow" size={18} />
+                </a>
+              </section>
+              <p className="checkout-payment-note">We’ll confirm your payment before processing the order.</p>
               <button className="account-text-action checkout-done-button" type="button" onClick={() => setShowCheckout(false)}>Continue shopping</button>
             </div>
           ) : (
