@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandWordmark from "../components/brand-wordmark";
 import { ORDER_STATUSES, getOrderStatusLabel } from "../../lib/order-status";
+import { getPaymentStatusLabel } from "../../lib/payment-status";
 import { getPriceForProductSize, getProductSizePrices } from "../../lib/products";
 
 const money = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 2 });
@@ -48,6 +49,7 @@ function OnlineOrderCard({ order }) {
       <span>{orderPaymentLabels[order.payment_method] || order.payment_method.replaceAll("_", " ")}</span>
       <div><small>Order total</small><strong>{money.format(order.total)}</strong></div>
     </div>
+    <p className="sales-order-payment-status">Payment status: <strong>{getPaymentStatusLabel(order.payment_status)}</strong></p>
     <details className="sales-order-delivery">
       <summary>Delivery details</summary>
       <address>{order.shipping_address}</address>

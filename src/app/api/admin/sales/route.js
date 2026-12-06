@@ -35,6 +35,7 @@ export async function GET() {
         select: {
           id: true,
           status: true,
+          paymentStatus: true,
           paymentMethod: true,
           items: true,
           subtotal: true,

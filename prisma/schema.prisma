@@ -46,6 +46,7 @@ model Order {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId          String   @map("user_id") @db.Uuid
   status          String   @default("awaiting_payment")
+  paymentStatus   String   @default("pending") @map("payment_status")
   paymentMethod   String   @default("momo") @map("payment_method")
   items           Json     @db.JsonB
   subtotal        Decimal  @db.Decimal(10, 2)

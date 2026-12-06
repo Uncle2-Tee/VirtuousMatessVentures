@@ -17,6 +17,7 @@ import BrandWordmark from "./brand-wordmark";
 import { requestCustomerPasswordReset, resetCustomerPassword, signInCustomer, signOutCustomer, signUpCustomer, startCustomerVerification, verifyCustomerContact } from "../../lib/customer-auth-client";
 import { subscribeToCustomerOrderUpdates } from "../../lib/customer-order-updates";
 import { getOrderStatusLabel } from "../../lib/order-status";
+import { getPaymentStatusLabel } from "../../lib/payment-status";
 import { whatsappHref } from "../../lib/contact";
 
 const accountSections = [
@@ -482,15 +483,8 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
           {(orders || []).map((order) => <article className="customer-order-card" key={order.id}>
             <div className="customer-order-heading"><b>{new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(Number(order.total))}</b><div><span className="customer-order-date"><span>Placed</span><time dateTime={order.created_at}>{formatDate(order.created_at)}</time></span><strong>{getOrderStatusLabel(order.status)}</strong></div></div>
             <ul>{order.items.map((item) => <li key={`${order.id}-${item.product_id}`}>{item.name} × {item.quantity}</li>)}</ul>
-            {order.status === "awaiting_momo_payment"
-              ? <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>
-              : order.payment_method === "momo" && order.status === "payment_review"
-                ? <p className="customer-order-payment">Mobile Money payment received and verified.</p>
-                : order.status === "awaiting_payment"
-                  ? <p className="customer-order-payment">Awaiting payment confirmation.</p>
-                  : order.status === "cancelled"
-                    ? <p className="customer-order-payment">This order has been cancelled.</p>
-                    : null}
+            <p className="customer-order-payment">Payment status: {getPaymentStatusLabel(order.payment_status)}</p>
+            {order.payment_status === "pending" && order.payment_method === "momo" && <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>}
           </article>)}
         </section>}
         {activeSection === "wishlist" && <section>

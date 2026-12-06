@@ -361,6 +361,8 @@
 .sales-order-card-footer>div { display:grid; justify-items:end; gap:4px; }
 .sales-order-card-footer small { color:var(--sales-muted); font-size:8px; text-transform:uppercase; }
 .sales-order-card-footer strong { color:var(--sales-ink); font:400 18px Georgia,serif; }
+.sales-order-payment-status { margin:9px 0 0; color:var(--sales-muted); font-size:9px; }
+.sales-order-payment-status strong { color:var(--sales-ink); }
 .sales-order-delivery { margin-top:11px; border-top:1px solid #f0ede9; }
 .sales-order-delivery summary { padding-top:10px; color:var(--sales-muted); font-size:9px; font-weight:600; cursor:pointer; }
 .sales-order-delivery address { margin-top:8px; color:#665d56; font-size:10px; font-style:normal; line-height:1.55; overflow-wrap:anywhere; }

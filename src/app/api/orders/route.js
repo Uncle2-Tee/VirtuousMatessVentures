@@ -19,6 +19,7 @@ function orderToApi(order) {
     id: order.id,
     user_id: order.userId,
     status: order.status,
+    payment_status: order.paymentStatus,
     payment_method: order.paymentMethod,
     items: order.items,
     subtotal: Number(order.subtotal),
@@ -125,6 +126,7 @@ export async function POST(request) {
         data: {
           userId: user.id,
           status: "awaiting_momo_payment",
+          paymentStatus: "pending",
           paymentMethod: "momo",
           items: orderItems,
           subtotal: (subtotalCents / 100).toFixed(2),

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, hasValidAdminSession } from "../../../../lib/admin-auth";
 import { restoreReservedProductStock } from "../../../../lib/inventory";
 import { ORDER_STATUSES } from "../../../../lib/order-status";
+import { PAYMENT_STATUSES } from "../../../../lib/payment-status";
 import { prisma } from "../../../../lib/prisma";
 
 export const runtime = "nodejs";
@@ -17,6 +18,7 @@ function orderToApi(order) {
     id: order.id,
     user_id: order.userId,
     status: order.status,
+    payment_status: order.paymentStatus,
     payment_method: order.paymentMethod,
     items: order.items,
     subtotal: Number(order.subtotal),
@@ -45,13 +47,18 @@ export async function PATCH(request) {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Admin sign-in required." }, { status: 401 });
   let orderId;
   let status;
+  let paymentStatus;
   try {
-    ({ orderId, status } = await request.json());
+    ({ orderId, status, paymentStatus } = await request.json());
   } catch {
     return NextResponse.json({ error: "Invalid order update." }, { status: 400 });
   }
-  if (typeof orderId !== "string" || !orderId || !ORDER_STATUSES.has(status)) {
-    return NextResponse.json({ error: "Provide a valid order and status." }, { status: 400 });
+  const updatesOrderStatus = typeof status !== "undefined";
+  const updatesPaymentStatus = typeof paymentStatus !== "undefined";
+  if (typeof orderId !== "string" || !orderId || updatesOrderStatus === updatesPaymentStatus
+    || (updatesOrderStatus && !ORDER_STATUSES.has(status))
+    || (updatesPaymentStatus && !PAYMENT_STATUSES.has(paymentStatus))) {
+    return NextResponse.json({ error: "Provide an order and exactly one valid order or payment status." }, { status: 400 });
   }
 
   try {
@@ -61,6 +68,9 @@ export async function PATCH(request) {
         select: { status: true, items: true },
       });
       if (!current) return null;
+      if (updatesPaymentStatus) {
+        return database.order.update({ where: { id: orderId }, data: { paymentStatus } });
+      }
 
       if (current.status === "awaiting_momo_payment" && status === "cancelled") {
         const updated = await database.order.updateMany({

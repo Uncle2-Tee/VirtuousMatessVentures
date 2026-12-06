@@ -22,6 +22,27 @@ if (process.env.DATABASE_URL?.trim()) {
     process.exit(pushResult.status ?? 1);
   }
 
+  const paymentStatusMigrationArguments = [
+    prismaScript,
+    "db",
+    "execute",
+    "--schema",
+    "prisma/schema.prisma",
+    "--file",
+    "prisma/backfill-order-payment-status.sql",
+  ];
+  const paymentStatusMigrationResult = spawnSync(prismaCommand, paymentStatusMigrationArguments, spawnOptions);
+
+  if (paymentStatusMigrationResult.error) {
+    console.error("Could not migrate existing order payment statuses:", paymentStatusMigrationResult.error.message);
+    process.exit(1);
+  }
+
+  if (paymentStatusMigrationResult.status !== 0) {
+    console.error("Could not migrate existing order payment statuses.");
+    process.exit(paymentStatusMigrationResult.status ?? 1);
+  }
+
   const rlsArguments = [
     prismaScript,
     "db",

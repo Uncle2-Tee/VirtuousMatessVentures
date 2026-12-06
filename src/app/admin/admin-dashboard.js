@@ -10,6 +10,7 @@ import VisibilityOffIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { defaultProductCaution, defaultProductUsage, getProductSizePlaceholder, mergeProductCategories, productCategories } from "../../lib/catalog";
 import { notifyProductCatalogUpdate, subscribeToProductCatalogUpdates } from "../../lib/product-catalog-updates";
 import { ORDER_STATUS_OPTIONS, getOrderStatusLabel } from "../../lib/order-status";
+import { getPaymentStatusLabel, PAYMENT_STATUS_OPTIONS } from "../../lib/payment-status";
 import { MAX_PRODUCT_PRICE } from "../../lib/products";
 import BrandWordmark from "../components/brand-wordmark";
 import SalesDashboard from "../sales/sales-dashboard";
@@ -73,6 +74,7 @@ export default function AdminDashboard({ username }) {
   const [sizePriceDrafts, setSizePriceDrafts] = useState({});
   const [stockDrafts, setStockDrafts] = useState({});
   const [savingProductIds, setSavingProductIds] = useState({});
+  const [editingProductId, setEditingProductId] = useState(null);
   const [message, setMessage] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [databaseReady, setDatabaseReady] = useState(false);
@@ -428,6 +430,7 @@ export default function AdminDashboard({ username }) {
       setSizePriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
       setStockDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
       setProductCategoryDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
+      setEditingProductId(null);
       setMessage(`${saved.name} updated.`);
     } catch (error) {
       setMessage(error.message);
@@ -453,8 +456,8 @@ export default function AdminDashboard({ username }) {
     }
   }
 
-  async function updateOrderStatus(order, status) {
-    if (status === order.status || updatingOrderIds[order.id]) return;
+  async function updateOrder(order, field, value, currentValue, label) {
+    if (value === currentValue || updatingOrderIds[order.id]) return;
     setOrdersError("");
     setOrdersNotice("");
     setUpdatingOrderIds((current) => ({ ...current, [order.id]: true }));
@@ -464,11 +467,12 @@ export default function AdminDashboard({ username }) {
       const { order: savedOrder } = await readApiResponse(await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: order.id, status }),
+        body: JSON.stringify({ orderId: order.id, [field]: value }),
       }));
       if (!savedOrder || savedOrder.id !== order.id) throw new Error("The updated order response is invalid.");
       setOrders((current) => current.map((item) => item.id === savedOrder.id ? savedOrder : item));
-      setOrdersNotice(`Order #${order.id.slice(0, 8).toUpperCase()} updated to ${getOrderStatusLabel(savedOrder.status)}.`);
+      const savedValue = field === "paymentStatus" ? savedOrder.payment_status : savedOrder.status;
+      setOrdersNotice(`Order #${order.id.slice(0, 8).toUpperCase()} ${label} updated to ${field === "paymentStatus" ? getPaymentStatusLabel(savedValue) : getOrderStatusLabel(savedValue)}.`);
     } catch (error) {
       setOrdersError(error.message || "Could not update the order status.");
     } finally {
@@ -479,6 +483,14 @@ export default function AdminDashboard({ username }) {
         return next;
       });
     }
+  }
+
+  function updateOrderStatus(order, status) {
+    return updateOrder(order, "status", status, order.status, "order status");
+  }
+
+  function updatePaymentStatus(order, paymentStatus) {
+    return updateOrder(order, "paymentStatus", paymentStatus, order.payment_status, "payment status");
   }
 
   function toggleSecurityPanel() {
@@ -606,7 +618,7 @@ export default function AdminDashboard({ username }) {
           onClick={() => setMobileNavOpen((open) => !open)}
         ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg></button>
       </header>
-      {securityPanelOpen && activeSection === "manage-password" && <section className="admin-password-panel" id="admin-password-panel" aria-labelledby="admin-password-heading">
+      {securityPanelOpen && activeSection === "manage-password" && <section className="admin-password-panel admin-password-page" id="admin-password-panel" aria-labelledby="admin-password-heading">
       <div className="admin-password-panel-heading">
         <div><p className="atelier-kicker">Account security</p><h2 id="admin-password-heading">Manage account credentials</h2></div>
         <button type="button" className="admin-password-close" onClick={() => selectSection("add-products")} aria-label="Close credential settings"><CloseIcon fontSize="small" /></button>
@@ -662,7 +674,6 @@ export default function AdminDashboard({ username }) {
         <div><p className="atelier-kicker">Store operations</p><h2 id="admin-orders-heading">Customer orders</h2></div>
         <span>{orders.length} {orders.length === 1 ? "order" : "orders"} · Refreshes every 10 seconds</span>
       </header>
-      <p className="admin-orders-instructions">Confirm Mobile Money transfers in your account before selecting “Payment received”. Status changes appear on customer and sales order cards after they refresh.</p>
       {ordersError && <p className="admin-orders-feedback is-error" role="alert">{ordersError}</p>}
       {ordersNotice && <p className="admin-orders-feedback" role="status">{ordersNotice}</p>}
       {ordersLoading && orders.length === 0 && <p className="admin-orders-empty">Loading orders…</p>}
@@ -689,12 +700,24 @@ export default function AdminDashboard({ username }) {
               <span>{order.payment_method === "momo" ? "Mobile Money" : order.payment_method.replaceAll("_", " ")}</span>
               <strong>{money.format(order.total)}</strong>
             </div>
+            <div className="admin-order-status-control">
+              <label htmlFor={`admin-order-payment-status-${order.id}`}>Payment status</label>
+              <select
+                id={`admin-order-payment-status-${order.id}`}
+                value={order.payment_status}
+                onChange={(event) => void updatePaymentStatus(order, event.target.value)}
+                disabled={Boolean(updatingOrderIds[order.id])}
+              >
+                {PAYMENT_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              {updatingOrderIds[order.id] && <small role="status">Saving status…</small>}
+            </div>
             <details className="admin-order-delivery">
               <summary>Delivery details</summary>
               <address>{order.shipping_address}</address>
             </details>
             <div className="admin-order-status-control">
-              <label htmlFor={`admin-order-status-${order.id}`}>Payment / order status</label>
+              <label htmlFor={`admin-order-status-${order.id}`}>Fulfillment status</label>
               <select
                 id={`admin-order-status-${order.id}`}
                 value={order.status}
@@ -713,15 +736,13 @@ export default function AdminDashboard({ username }) {
       <div className="dashboard-overview-left" hidden={activeSection !== "add-products"}>
       {stockRefreshError && <p className="database-warning" role="alert">Inventory could not be refreshed. The displayed stock may be out of date. {stockRefreshError}</p>}
     <section className="dashboard-grid">
-      <form className="catalog-form" onSubmit={addProduct}>
-        <details className="listing-dropdown admin-dropdown-card" open>
-          <summary className="listing-dropdown-summary admin-dropdown-summary" tabIndex={-1}>
-            <span><span className="atelier-kicker">New listing</span><strong>Add a product</strong></span>
-            <span className="listing-dropdown-note">Create a catalogue listing</span>
-            <button className="admin-dropdown-toggle" type="button" aria-label="Expand new listing form" aria-expanded="false" aria-controls="listing-dropdown-content" data-dropdown-label="new listing form" onClick={toggleAdminDropdown}><span className="admin-dropdown-chevron" aria-hidden="true" /></button>
-          </summary>
-          <div className="listing-dropdown-content" id="listing-dropdown-content">
-            <p className="listing-intro">Add the details customers need to discover and shop this product.</p>
+      <form className="catalog-form add-product-form" onSubmit={addProduct}>
+          <header className="add-product-page-heading">
+            <p className="atelier-kicker">Inventory</p>
+            <h2>Add a product</h2>
+            <p>Add the details customers need to discover and shop this product.</p>
+          </header>
+          <div className="add-product-form-content">
             <section className="listing-form-section" aria-labelledby="listing-details-heading">
               <div className="listing-section-heading"><span>01</span><h3 id="listing-details-heading">Product details</h3></div>
               <label>Product name<input required maxLength={200} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Sneakers" /></label>
@@ -755,12 +776,17 @@ export default function AdminDashboard({ username }) {
             </section>
             <button className="publish-button" type="submit" disabled={!databaseReady || uploadingImage || addingProduct}>{uploadingImage ? "Uploading image…" : addingProduct ? "Publishing…" : "Publish product"} <span aria-hidden="true">→</span></button>
           </div>
-        </details>
       </form>
     </section>
       </div>
-      <section className="catalog-panel" hidden={activeSection === "add-products"}>
-        <div className="panel-heading" hidden={activeSection !== "manage-products"}><div><p className="atelier-kicker">Live catalogue</p><h2>Products</h2></div><span className="product-count">{databaseReady ? `${products.length} live` : "Database unavailable"}</span></div>
+      <section className={`catalog-panel${activeSection === "manage-products" ? " manage-products-panel" : activeSection === "manage-categories" ? " manage-categories-panel" : ""}`} hidden={activeSection === "add-products"}>
+        <div className="panel-heading" hidden={activeSection !== "manage-products" && activeSection !== "manage-categories"}>
+          <div>
+            <p className="atelier-kicker">{activeSection === "manage-products" ? "Live catalogue" : "Store setup"}</p>
+            <h2>{activeSection === "manage-products" ? "Products" : "Categories"}</h2>
+          </div>
+          <span className="product-count">{activeSection === "manage-products" ? databaseReady ? `${products.length} live` : "Database unavailable" : `${categories.length} total`}</span>
+        </div>
         <form className="category-create-form" onSubmit={addCategory} hidden={activeSection !== "manage-categories"}>
           <label htmlFor="admin-new-category">Add a category</label>
           <div className="category-create-controls">
@@ -769,45 +795,42 @@ export default function AdminDashboard({ username }) {
           </div>
           <p>Categories appear in product listings and storefront filters. Add a removed category again to restore it.</p>
         </form>
-        <details className="category-management admin-dropdown-card" aria-labelledby="category-management-heading" open={activeSection === "manage-categories"} hidden={activeSection !== "manage-categories"}>
-          <summary className="category-management-summary admin-dropdown-summary" tabIndex={-1}>
-            <div><h3 id="category-management-heading">Manage categories</h3><span className="category-management-count">{categories.length} total</span></div>
-            <button className="admin-dropdown-toggle" type="button" aria-label="Expand category management" aria-expanded="false" aria-controls="category-management-content" data-dropdown-label="category management" onClick={toggleAdminDropdown}><span className="admin-dropdown-chevron" aria-hidden="true" /></button>
-          </summary>
-          <div className="category-management-content" id="category-management-content">
-            <div className="category-management-heading">
+        <section className="category-management" aria-labelledby="category-management-heading" hidden={activeSection !== "manage-categories"}>
+          <header className="category-management-heading">
+            <div>
+              <div><h3 id="category-management-heading">Manage categories</h3><span className="category-management-count">{categories.length} total</span></div>
             <p>Remove any category. If it has products, choose where to move them first.</p>
-            {!databaseReady && <button className="category-retry-button" type="button" onClick={() => { setCatalogueLoading(true); setCatalogueRetryKey((current) => current + 1); }} disabled={catalogueLoading}>{catalogueLoading ? "Checking database…" : "Retry connection"}</button>}
             </div>
-            <ul className="category-management-list">
-              {categories.map((category) => {
-                const categoryKey = category.toLowerCase();
-                const isDefault = productCategories.some((item) => item.toLowerCase() === categoryKey);
-                const productCount = products.filter((product) => product.category.toLowerCase() === categoryKey).length;
-                const isRemoving = categoryRemoving === category;
-                const status = isDefault
-                  ? productCount ? `Default · ${productCount} ${productCount === 1 ? "product" : "products"}` : "Default"
-                  : productCount ? `${productCount} ${productCount === 1 ? "product" : "products"}` : "Custom";
-                return <li className="category-management-item" key={category}>
-                  <div className="category-management-copy">
-                    <span className="category-management-name">{category}</span>
-                    <span className={`category-management-status${isDefault ? " default" : productCount ? " in-use" : ""}`}>{status}</span>
-                  </div>
-                  <button
-                    className="category-remove-button"
-                    type="button"
-                    onClick={() => requestCategoryRemoval(category)}
-                    disabled={!databaseReady || categorySaving || Boolean(categoryRemoving)}
-                    aria-label={`Remove ${category} category`}
-                    title={productCount ? `Move ${productCount} ${productCount === 1 ? "product" : "products"} and remove ${category}` : `Remove ${category}`}
-                  >
-                    {isRemoving ? "…" : <DeleteOutlineIcon fontSize="small" />}
-                  </button>
-                </li>;
-              })}
-            </ul>
-          </div>
-        </details>
+            {!databaseReady && <button className="category-retry-button" type="button" onClick={() => { setCatalogueLoading(true); setCatalogueRetryKey((current) => current + 1); }} disabled={catalogueLoading}>{catalogueLoading ? "Checking database…" : "Retry connection"}</button>}
+          </header>
+          <ul className="category-management-list">
+            {categories.map((category) => {
+              const categoryKey = category.toLowerCase();
+              const isDefault = productCategories.some((item) => item.toLowerCase() === categoryKey);
+              const productCount = products.filter((product) => product.category.toLowerCase() === categoryKey).length;
+              const isRemoving = categoryRemoving === category;
+              const status = isDefault
+                ? productCount ? `Default · ${productCount} ${productCount === 1 ? "product" : "products"}` : "Default"
+                : productCount ? `${productCount} ${productCount === 1 ? "product" : "products"}` : "Custom";
+              return <li className="category-management-item" key={category}>
+                <div className="category-management-copy">
+                  <span className="category-management-name">{category}</span>
+                  <span className={`category-management-status${isDefault ? " default" : productCount ? " in-use" : ""}`}>{status}</span>
+                </div>
+                <button
+                  className="category-remove-button"
+                  type="button"
+                  onClick={() => requestCategoryRemoval(category)}
+                  disabled={!databaseReady || categorySaving || Boolean(categoryRemoving)}
+                  aria-label={`Remove ${category} category`}
+                  title={productCount ? `Move ${productCount} ${productCount === 1 ? "product" : "products"} and remove ${category}` : `Remove ${category}`}
+                >
+                  {isRemoving ? "…" : <DeleteOutlineIcon fontSize="small" />}
+                </button>
+              </li>;
+            })}
+          </ul>
+        </section>
         {categoryRemoval && activeSection === "manage-categories" && (() => {
           const categoryKey = categoryRemoval.name.toLowerCase();
           const productsToMove = products.filter((product) => product.category.toLowerCase() === categoryKey);
@@ -860,15 +883,27 @@ export default function AdminDashboard({ username }) {
             </section>
           </div>;
         })()}
-        <details className="catalog-dropdown admin-dropdown-card" open={activeSection === "manage-products"} hidden={activeSection !== "manage-products"}>
-          <summary className="admin-dropdown-summary" tabIndex={-1}><span>Browse and manage products</span><span className="catalog-dropdown-count">{products.length}</span><button className="admin-dropdown-toggle" type="button" aria-label="Expand product catalogue" aria-expanded="false" aria-controls="catalog-dropdown-content" data-dropdown-label="product catalogue" onClick={toggleAdminDropdown}><span className="admin-dropdown-chevron" aria-hidden="true" /></button></summary>
-          <div className="catalog-list" id="catalog-dropdown-content">{products.map((product) => <article key={product.id} className="catalog-item">
+        <div className="catalog-list" id="catalog-dropdown-content" hidden={activeSection !== "manage-products"}>{products.map((product) => {
+            const isEditing = editingProductId === product.id;
+            return <article key={product.id} className={`catalog-item${isEditing ? " is-editing" : ""}`}>
             <div className="catalog-item-overview">
               <span className="catalog-image" style={{ backgroundImage: `url(${product.image})` }} />
-              <div className="catalog-item-details"><h3>{product.name}</h3><p>{product.category} <i>·</i> {product.size}</p><small>{product.stockQuantity} {product.stockQuantity === 1 ? "item" : "items"} available</small></div>
-              <button className="catalog-remove-button" type="button" onClick={() => deleteProduct(product)} aria-label={`Remove ${product.name}`}>Remove</button>
+              <div className="catalog-item-details">
+                <h3>{product.name}</h3>
+                <p>{product.category} <i>·</i> {product.size}</p>
+                <div className="catalog-item-meta"><strong>{product.sizePrices?.length > 1 ? "From " : ""}{money.format(Number(product.price))}</strong><small>{product.stockQuantity} {product.stockQuantity === 1 ? "item" : "items"} in stock</small></div>
+              </div>
+              <div className="catalog-item-actions">
+                <button
+                  className="catalog-edit-toggle"
+                  type="button"
+                  aria-expanded={isEditing}
+                  onClick={() => setEditingProductId((current) => current === product.id ? null : product.id)}
+                >{isEditing ? "Close" : "Edit"}</button>
+                <button className="catalog-remove-button" type="button" onClick={() => deleteProduct(product)} aria-label={`Remove ${product.name}`}>Remove</button>
+              </div>
             </div>
-            <div className="catalog-editors">
+            {isEditing && <div className="catalog-editors" id={`catalog-editors-${product.id}`}>
               <div className="catalog-category-editor"><label htmlFor={`category-${product.id}`}>Category</label><select id={`category-${product.id}`} aria-label={`Category for ${product.name}`} value={productCategoryDrafts[product.id] ?? product.category} onChange={(event) => setProductCategoryDrafts((current) => ({ ...current, [product.id]: event.target.value }))}>{categories.map((category) => <option key={category}>{category}</option>)}</select></div>
               <div className="catalog-name-editor"><label htmlFor={`name-${product.id}`}>Product name</label><div><input id={`name-${product.id}`} aria-label={`Name for ${product.name}`} maxLength={200} value={nameDrafts[product.id] ?? product.name} onChange={(event) => setNameDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /></div></div>
               {Array.isArray(product.sizePrices) && product.sizePrices.length > 1
@@ -879,9 +914,9 @@ export default function AdminDashboard({ username }) {
                 : <div className="catalog-price-editor"><label htmlFor={`price-${product.id}`}>Price (GHS)</label><div><input id={`price-${product.id}`} aria-label={`Price for ${product.name} in Ghana cedis`} type="number" min="0.01" step="0.01" required value={priceDrafts[product.id] ?? String(product.price)} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /></div></div>}
               <div className="catalog-stock-editor"><label htmlFor={`stock-${product.id}`}>Stock quantity</label><input id={`stock-${product.id}`} aria-label={`Stock quantity for ${product.name}`} type="number" min="0" max="2147483647" step="1" required value={stockDrafts[product.id] ?? String(product.stockQuantity)} onChange={(event) => setStockDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /></div>
               <button className="catalog-save-button" type="button" onClick={() => saveProduct(product)} disabled={Boolean(savingProductIds[product.id])}>{savingProductIds[product.id] ? "Saving…" : "Save changes"}</button>
-            </div>
-          </article>)}</div>
-        </details>
+            </div>}
+          </article>;
+          })}</div>
       </section>
     </section>}
     {activeSection === "sales-dashboard" && <SalesDashboard username={username} readOnly embedded />}

@@ -2,6 +2,7 @@ export function orderToSalesApi(order) {
   return {
     id: order.id,
     status: order.status,
+    payment_status: order.paymentStatus,
     payment_method: order.paymentMethod,
     items: order.items,
     subtotal: Number(order.subtotal),

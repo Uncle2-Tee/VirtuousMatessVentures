@@ -33,11 +33,11 @@ export async function GET() {
   if (!process.env.DATABASE_URL) return databaseUnavailable();
   try {
     const [products, savedCategories] = await Promise.all([
-      prisma.product.findMany({ orderBy: { sortOrder: "asc" } }),
-      prisma.productCategory.findMany({
+      withDatabaseRetry(() => prisma.product.findMany({ orderBy: { sortOrder: "asc" } })),
+      withDatabaseRetry(() => prisma.productCategory.findMany({
         orderBy: { createdAt: "asc" },
         select: { name: true, normalizedName: true, isActive: true },
-      }),
+      })),
     ]);
     return NextResponse.json({
       products: products.map(productFromDatabaseRow),
