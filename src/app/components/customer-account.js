@@ -480,12 +480,21 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
           {orders === null && <p className="customer-account-notice">Loading your orders…</p>}
           {ordersError && <p className="customer-account-notice" role="alert">{ordersError}</p>}
           {!ordersError && orders?.length === 0 && <div className="account-empty"><p className="eyebrow">Orders</p><h2>No orders yet</h2><p>Your placed orders will appear here.</p></div>}
-          {(orders || []).map((order) => <article className="customer-order-card" key={order.id}>
-            <div className="customer-order-heading"><b>{new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(Number(order.total))}</b><div><span className="customer-order-date"><span>Placed</span><time dateTime={order.created_at}>{formatDate(order.created_at)}</time></span><strong>{getOrderStatusLabel(order.status)}</strong></div></div>
-            <ul>{order.items.map((item) => <li key={`${order.id}-${item.product_id}`}>{item.name} × {item.quantity}</li>)}</ul>
-            <p className="customer-order-payment">Payment status: {getPaymentStatusLabel(order.payment_status)}</p>
-            {order.payment_status === "pending" && order.payment_method === "momo" && <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>}
-          </article>)}
+          {(orders || []).map((order) => <details className="customer-order-card" key={order.id}>
+            <summary className="customer-order-heading">
+              <b>{new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(Number(order.total))}</b>
+              <div>
+                <span className="customer-order-date"><span>Placed</span><time dateTime={order.created_at}>{formatDate(order.created_at)}</time></span>
+                <strong>{getOrderStatusLabel(order.status)}</strong>
+                <span className="customer-order-toggle">Order details</span>
+              </div>
+            </summary>
+            <div className="customer-order-details">
+              <ul>{order.items.map((item) => <li key={`${order.id}-${item.product_id}`}>{item.name} × {item.quantity}</li>)}</ul>
+              <p className="customer-order-payment">Payment status: {getPaymentStatusLabel(order.payment_status)}</p>
+              {order.payment_status === "pending" && order.payment_method === "momo" && <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>}
+            </div>
+          </details>)}
         </section>}
         {activeSection === "wishlist" && <section>
           <div className="account-section-heading wishlist-heading"><div><p className="eyebrow">Saved for later</p><h2>My Wishlist <span aria-hidden="true">♥</span></h2></div><span>{wishlistProducts.length} items</span></div>

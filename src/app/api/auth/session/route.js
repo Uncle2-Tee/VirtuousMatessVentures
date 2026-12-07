@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isTransientDatabaseError } from "../../../../lib/database-retry";
 import { CUSTOMER_SESSION_COOKIE, customerSessionCookieOptions, restoreCustomerSession, sessionResponse } from "../../../../lib/customer-auth";
 
 export const runtime = "nodejs";
@@ -9,12 +10,10 @@ function getDatabaseErrorCode(error) {
 
 function getSessionErrorMessage(error) {
   const code = getDatabaseErrorCode(error);
-  const isTransientConnectionError = ["P1001", "P1002", "P1008", "P1017", "P2024", "P2028"].includes(code)
-    || (error?.name === "PrismaClientInitializationError" && /Can't reach database server/i.test(error.message || ""));
   if (code === "P2021" || code === "P2022") {
     return "Customer session storage is unavailable because the database schema is out of date. Apply the latest Prisma schema and redeploy.";
   }
-  if (isTransientConnectionError) {
+  if (isTransientDatabaseError(error)) {
     return "Customer session storage is temporarily unavailable. Please try again in a moment.";
   }
   if (["P1000", "P1010", "P1013"].includes(code) || error?.name === "PrismaClientInitializationError") {
@@ -35,6 +34,9 @@ export async function GET(request) {
     return response;
   } catch (error) {
     console.error("Could not load customer session:", error);
-    return NextResponse.json({ error: getSessionErrorMessage(error) }, { status: 503 });
+    return NextResponse.json({
+      error: getSessionErrorMessage(error),
+      retryable: isTransientDatabaseError(error),
+    }, { status: 503 });
   }
 }

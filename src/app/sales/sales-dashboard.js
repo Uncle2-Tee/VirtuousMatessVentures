@@ -36,25 +36,33 @@ function formatOrderTime(value) {
 function OnlineOrderCard({ order }) {
   const statusLabel = getOrderStatusLabel(order.status);
 
-  return <article className="sales-order-card">
-    <header className="sales-order-card-heading">
-      <div><span className="sales-order-number">Order #{order.id.slice(0, 8).toUpperCase()}</span><time dateTime={order.created_at}>{formatOrderTime(order.created_at)}</time></div>
-      <span className={`sales-order-status sales-order-status-${ORDER_STATUSES.has(order.status) ? order.status : "other"}`}>{statusLabel}</span>
-    </header>
-    <div className="sales-order-customer"><strong>{order.customer_name}</strong><span>{order.phone}</span></div>
-    <ul className="sales-order-items">{order.items.map((item, index) => (
-      <li key={`${item.product_id || item.name}-${index}`}><span>{item.name} <small>× {quantityFormatter.format(item.quantity)}</small></span><strong>{money.format(Number(item.line_total ?? Number(item.price) * item.quantity))}</strong></li>
-    ))}</ul>
-    <div className="sales-order-card-footer">
-      <span>{orderPaymentLabels[order.payment_method] || order.payment_method.replaceAll("_", " ")}</span>
-      <div><small>Order total</small><strong>{money.format(order.total)}</strong></div>
+  return <details className="sales-order-card">
+    <summary className="sales-order-card-summary">
+      <header className="sales-order-card-heading">
+        <div><span className="sales-order-number">Order #{order.id.slice(0, 8).toUpperCase()}</span><time dateTime={order.created_at}>{formatOrderTime(order.created_at)}</time></div>
+        <span className={`sales-order-status sales-order-status-${ORDER_STATUSES.has(order.status) ? order.status : "other"}`}>{statusLabel}</span>
+      </header>
+      <div className="sales-order-card-preview">
+        <strong>{order.customer_name}</strong>
+        <span>Order details</span>
+      </div>
+    </summary>
+    <div className="sales-order-card-details">
+      <div className="sales-order-customer"><span>{order.phone}</span></div>
+      <ul className="sales-order-items">{order.items.map((item, index) => (
+        <li key={`${item.product_id || item.name}-${index}`}><span>{item.name} <small>× {quantityFormatter.format(item.quantity)}</small></span><strong>{money.format(Number(item.line_total ?? Number(item.price) * item.quantity))}</strong></li>
+      ))}</ul>
+      <div className="sales-order-card-footer">
+        <span>{orderPaymentLabels[order.payment_method] || order.payment_method.replaceAll("_", " ")}</span>
+        <div><small>Order total</small><strong>{money.format(order.total)}</strong></div>
+      </div>
+      <p className="sales-order-payment-status">Payment status: <strong>{getPaymentStatusLabel(order.payment_status)}</strong></p>
+      <details className="sales-order-delivery">
+        <summary>Delivery details</summary>
+        <address>{order.shipping_address}</address>
+      </details>
     </div>
-    <p className="sales-order-payment-status">Payment status: <strong>{getPaymentStatusLabel(order.payment_status)}</strong></p>
-    <details className="sales-order-delivery">
-      <summary>Delivery details</summary>
-      <address>{order.shipping_address}</address>
-    </details>
-  </article>;
+  </details>;
 }
 
 function SaleReceiptCopy({ sale, headingId }) {

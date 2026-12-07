@@ -14,6 +14,7 @@ async function request(path, { method = "GET", body } = {}) {
     const error = new Error(result.error || "The request could not be completed.");
     error.status = response.status;
     error.existingAccount = result.existingAccount === true;
+    error.retryable = response.status === 503 && result.retryable === true;
     throw error;
   }
   return result;
@@ -23,7 +24,8 @@ async function requestCustomerSession(attempt = 0) {
   try {
     return await request("/api/auth/session");
   } catch (error) {
-    if (!(error instanceof TypeError) || attempt >= CUSTOMER_SESSION_RETRY_DELAYS.length) throw error;
+    const shouldRetry = error instanceof TypeError || error.retryable === true;
+    if (!shouldRetry || attempt >= CUSTOMER_SESSION_RETRY_DELAYS.length) throw error;
     await new Promise((resolve) => setTimeout(resolve, CUSTOMER_SESSION_RETRY_DELAYS[attempt]));
     return requestCustomerSession(attempt + 1);
   }

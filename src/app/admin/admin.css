@@ -1128,14 +1128,24 @@
 }
 .admin-orders-feedback.is-error { border-color:#e2c1b9; background:#fff4f1; color:#8d3f32; }
 .admin-orders-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); align-items:start; gap:14px; }
-.admin-order-card { width:100%; min-width:0; padding:17px; overflow-wrap:anywhere; border:1px solid #eadfd3; border-radius:16px; background:linear-gradient(145deg,#fffaf4 0%,#fff 76%); box-shadow:0 5px 16px rgba(107,73,43,.06); }
+.admin-order-card { width:100%; min-width:0; overflow-wrap:anywhere; border:1px solid #eadfd3; border-radius:16px; background:linear-gradient(145deg,#fffaf4 0%,#fff 76%); box-shadow:0 5px 16px rgba(107,73,43,.06); }
 .admin-order-card:nth-child(4n+2) { border-color:#d9e5d9; background:linear-gradient(145deg,#f4f9f2 0%,#fff 76%); }
 .admin-order-card:nth-child(4n+3) { border-color:#d9e1ef; background:linear-gradient(145deg,#f4f7fc 0%,#fff 76%); }
 .admin-order-card:nth-child(4n+4) { border-color:#e2dced; background:linear-gradient(145deg,#f8f5fb 0%,#fff 76%); }
+.admin-order-card-summary { display:grid; gap:11px; padding:16px; cursor:pointer; list-style:none; }
+.admin-order-card-summary::-webkit-details-marker { display:none; }
+.admin-order-card-summary:focus-visible { outline:2px solid var(--atelier-orange); outline-offset:3px; border-radius:16px; }
 .admin-order-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid var(--atelier-line); }
 .admin-order-card-heading>div { min-width:0; display:grid; gap:5px; }
 .admin-order-card-heading>div strong { font-size:10px; letter-spacing:.06em; }
 .admin-order-card-heading time { color:var(--atelier-muted); font-size:9px; }
+.admin-order-card-preview { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.admin-order-card-preview>strong { color:var(--atelier-ink); font:400 15px Georgia,serif; }
+.admin-order-card-preview>span { display:flex; align-items:center; gap:8px; color:var(--atelier-muted); font-size:9px; font-weight:600; white-space:nowrap; }
+.admin-order-card-preview>span::after { width:7px; height:7px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; content:""; transform:rotate(45deg) translateY(-2px); transition:transform .18s ease; }
+.admin-order-card[open]>.admin-order-card-summary { border-bottom:1px solid var(--atelier-line); }
+.admin-order-card[open]>.admin-order-card-summary .admin-order-card-preview>span::after { transform:rotate(225deg) translate(-2px,-1px); }
+.admin-order-card-details { padding:0 16px 16px; }
 .admin-order-status { flex:0 0 auto; max-width:55%; padding:6px 9px; border-radius:999px; background:#fff1e7; color:#a54317; font-size:8px; font-weight:700; line-height:1.4; text-align:center; }
 .admin-order-status-payment_review,.admin-order-status-delivered { background:#eaf5ec; color:#39714b; }
 .admin-order-status-processing { background:#edf3ff; color:#315b9a; }

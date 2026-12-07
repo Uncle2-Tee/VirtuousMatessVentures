@@ -1,5 +1,5 @@
 export const ORDER_STATUS_OPTIONS = [
-  { value: "awaiting_payment", label: "Awaiting payment" },
+  { value: "awaiting_payment", label: "Awaiting payment confirmation" },
   { value: "awaiting_momo_payment", label: "Awaiting Mobile Money payment" },
   { value: "payment_review", label: "Awaiting processing" },
   { value: "processing", label: "Processing" },

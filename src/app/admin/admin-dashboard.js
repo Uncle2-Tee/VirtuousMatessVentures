@@ -18,6 +18,10 @@ const money = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS
 const emptyForm = { name: "", category: "Dresses", sizePrices: [{ size: "", price: "" }], stockQuantity: "", image: "", description: "", howToUse: defaultProductUsage, caution: defaultProductCaution };
 const LOW_STOCK_THRESHOLD = 5;
 const DASHBOARD_REFRESH_INTERVAL_MS = 10_000;
+const ADMIN_ORDER_STATUS_OPTIONS = ORDER_STATUS_OPTIONS.filter(({ value }) => (
+  !["awaiting_momo_payment", "shipped", "payment_review"].includes(value)
+));
+const ADMIN_ORDER_STATUS_VALUES = new Set(ADMIN_ORDER_STATUS_OPTIONS.map(({ value }) => value));
 const adminSections = [
   { id: "add-products", label: "Add Products" },
   { id: "manage-products", label: "Manage Products" },
@@ -653,43 +657,51 @@ export default function AdminDashboard({ username }) {
       {!ordersLoading && !ordersError && orders.length === 0 && <p className="admin-orders-empty">No customer orders yet.</p>}
       {orders.length > 0 && <div className="admin-orders-grid">
         {orders.map((order) => (
-          <article className="admin-order-card" key={order.id}>
-            <header className="admin-order-card-heading">
-              <div><strong>Order #{order.id.slice(0, 8).toUpperCase()}</strong><time dateTime={order.created_at}>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</time></div>
-              <span className={`admin-order-status admin-order-status-${order.status}`}>{getOrderStatusLabel(order.status)}</span>
-            </header>
-            <div className="admin-order-customer">
-              <strong>{order.customer_name}</strong>
-              <a href={`tel:${order.phone}`}>{order.phone}</a>
-              {order.customer_email && <span>{order.customer_email}</span>}
+          <details className="admin-order-card" key={order.id}>
+            <summary className="admin-order-card-summary">
+              <header className="admin-order-card-heading">
+                <div><strong>Order #{order.id.slice(0, 8).toUpperCase()}</strong><time dateTime={order.created_at}>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</time></div>
+                <span className={`admin-order-status admin-order-status-${order.status}`}>{getOrderStatusLabel(order.status)}</span>
+              </header>
+              <div className="admin-order-card-preview">
+                <strong>{order.customer_name}</strong>
+                <span>Order details</span>
+              </div>
+            </summary>
+            <div className="admin-order-card-details">
+              <div className="admin-order-customer">
+                <a href={`tel:${order.phone}`}>{order.phone}</a>
+                {order.customer_email && <span>{order.customer_email}</span>}
+              </div>
+              <ul className="admin-order-items">
+                {order.items.map((item, index) => <li key={`${order.id}-${item.product_id || item.name}-${index}`}>
+                  <span>{item.name} <small>× {item.quantity}</small></span>
+                  <strong>{money.format(Number(item.line_total ?? Number(item.price) * item.quantity))}</strong>
+                </li>)}
+              </ul>
+              <div className="admin-order-card-footer">
+                <span>{order.payment_method === "momo" ? "Mobile Money" : order.payment_method.replaceAll("_", " ")}</span>
+                <strong>{money.format(order.total)}</strong>
+              </div>
+              <details className="admin-order-delivery">
+                <summary>Delivery details</summary>
+                <address>{order.shipping_address}</address>
+              </details>
+              <div className="admin-order-status-control">
+                <label htmlFor={`admin-order-status-${order.id}`}>Fulfillment status</label>
+                <select
+                  id={`admin-order-status-${order.id}`}
+                  value={ADMIN_ORDER_STATUS_VALUES.has(order.status) ? order.status : ""}
+                  onChange={(event) => void updateOrderStatus(order, event.target.value)}
+                  disabled={Boolean(updatingOrderIds[order.id])}
+                >
+                  {!ADMIN_ORDER_STATUS_VALUES.has(order.status) && <option value="" disabled>Choose a new status</option>}
+                  {ADMIN_ORDER_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                {updatingOrderIds[order.id] && <small role="status">Saving status…</small>}
+              </div>
             </div>
-            <ul className="admin-order-items">
-              {order.items.map((item, index) => <li key={`${order.id}-${item.product_id || item.name}-${index}`}>
-                <span>{item.name} <small>× {item.quantity}</small></span>
-                <strong>{money.format(Number(item.line_total ?? Number(item.price) * item.quantity))}</strong>
-              </li>)}
-            </ul>
-            <div className="admin-order-card-footer">
-              <span>{order.payment_method === "momo" ? "Mobile Money" : order.payment_method.replaceAll("_", " ")}</span>
-              <strong>{money.format(order.total)}</strong>
-            </div>
-            <details className="admin-order-delivery">
-              <summary>Delivery details</summary>
-              <address>{order.shipping_address}</address>
-            </details>
-            <div className="admin-order-status-control">
-              <label htmlFor={`admin-order-status-${order.id}`}>Fulfillment status</label>
-              <select
-                id={`admin-order-status-${order.id}`}
-                value={order.status}
-                onChange={(event) => void updateOrderStatus(order, event.target.value)}
-                disabled={Boolean(updatingOrderIds[order.id])}
-              >
-                {ORDER_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-              {updatingOrderIds[order.id] && <small role="status">Saving status…</small>}
-            </div>
-          </article>
+          </details>
         ))}
       </div>}
     </section>}
