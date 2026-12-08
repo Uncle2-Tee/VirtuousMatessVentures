@@ -12,7 +12,7 @@ function pooledDatabaseUrl(databaseUrl) {
 
 const configuredDatabaseUrl = process.env.NODE_ENV === "production"
   ? process.env.DATABASE_URL
-  : process.env.DIRECT_URL || process.env.DATABASE_URL;
+  : process.env.DATABASE_URL || process.env.DIRECT_URL;
 const databaseUrl = pooledDatabaseUrl(configuredDatabaseUrl);
 
 export const prisma =

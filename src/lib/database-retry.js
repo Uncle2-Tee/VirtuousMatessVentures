@@ -3,8 +3,12 @@ const databaseQueryRetryDelays = [500, 1000, 2000, 4000];
 
 export function isTransientDatabaseError(error) {
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-  const isTransientConnectionMessage = ["PrismaClientInitializationError", "PrismaClientKnownRequestError"].includes(error?.name)
-    && /Can't reach database server|Timed out fetching a new connection from the connection pool/i.test(error.message || "");
+  const isTransientConnectionMessage = [
+    "PrismaClientInitializationError",
+    "PrismaClientKnownRequestError",
+    "PrismaClientUnknownRequestError",
+  ].includes(error?.name)
+    && /Can't reach database server|Timed out fetching a new connection from the connection pool|Server has closed the connection|EMAXCONNSESSION|max clients reached in session mode/i.test(error.message || "");
   return transientDatabaseErrorCodes.has(code)
     || isTransientConnectionMessage;
 }
