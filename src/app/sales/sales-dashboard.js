@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandWordmark from "../components/brand-wordmark";
@@ -31,6 +31,17 @@ function formatSaleTime(value) {
 
 function formatOrderTime(value) {
   return new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
+function markNewOrdersAsSeen(seenOrderIds, orders) {
+  let nextSeenOrderIds = seenOrderIds;
+  for (const order of orders) {
+    if (NEW_ORDER_STATUSES.has(order.status) && !seenOrderIds.has(order.id)) {
+      if (nextSeenOrderIds === seenOrderIds) nextSeenOrderIds = new Set(seenOrderIds);
+      nextSeenOrderIds.add(order.id);
+    }
+  }
+  return nextSeenOrderIds;
 }
 
 function OnlineOrderCard({ order }) {
@@ -114,6 +125,8 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [activeView, setActiveView] = useState("dashboard");
+  const activeViewRef = useRef("dashboard");
+  const [seenNewOrderIds, setSeenNewOrderIds] = useState(() => new Set());
   const [cart, setCart] = useState([]);
   const [selectedSizes, setSelectedSizes] = useState({});
   const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -126,6 +139,9 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
     try {
       const data = await readApiResponse(await fetch(readOnly ? "/api/admin/sales" : "/api/sales", { cache: "no-store" }));
       setDashboard(data);
+      if (activeViewRef.current === "orders") {
+        setSeenNewOrderIds((seenOrderIds) => markNewOrdersAsSeen(seenOrderIds, data.onlineOrders || []));
+      }
       setCart((current) => {
         const remainingStock = new Map(data.products.map((product) => [product.id, product.stockQuantity]));
         return current.flatMap((item) => {
@@ -176,7 +192,15 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
   }, [category, dashboard, search]);
   const cartTotal = cart.reduce((total, item) => total + Math.round(item.price * 100) * item.quantity, 0) / 100;
   const cartUnits = cart.reduce((total, item) => total + item.quantity, 0);
-  const newOrderCount = (dashboard?.onlineOrders || []).filter((order) => NEW_ORDER_STATUSES.has(order.status)).length;
+  const newOrderCount = (dashboard?.onlineOrders || []).filter((order) => NEW_ORDER_STATUSES.has(order.status) && !seenNewOrderIds.has(order.id)).length;
+
+  function openSalesView(view) {
+    activeViewRef.current = view;
+    setActiveView(view);
+    if (view === "orders") {
+      setSeenNewOrderIds((seenOrderIds) => markNewOrdersAsSeen(seenOrderIds, dashboard?.onlineOrders || []));
+    }
+  }
 
   function addToCart(product, size) {
     setSaleError("");
@@ -252,10 +276,10 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
     <header className={`sales-header${embedded ? " sales-header-embedded" : ""}`}>
       {!embedded && <Link href="/" aria-label="Virtuous Matess Ventures home"><BrandWordmark /></Link>}
       <nav className="sales-header-nav" aria-label="Sales dashboard sections">
-        <button type="button" className={activeView === "dashboard" ? "is-active" : ""} aria-pressed={activeView === "dashboard"} onClick={() => setActiveView("dashboard")}>Dashboard</button>
-        <button type="button" className={activeView === "orders" ? "is-active" : ""} aria-pressed={activeView === "orders"} onClick={() => setActiveView("orders")}>
+        <button type="button" className={activeView === "dashboard" ? "is-active" : ""} aria-pressed={activeView === "dashboard"} onClick={() => openSalesView("dashboard")}>Dashboard</button>
+        <button type="button" className={activeView === "orders" ? "is-active" : ""} aria-pressed={activeView === "orders"} onClick={() => openSalesView("orders")}>
           Orders
-          <span className={`sales-orders-count${newOrderCount > 0 ? " has-new-orders" : ""}`} aria-live="polite" aria-label={`${newOrderCount} new customer ${newOrderCount === 1 ? "order" : "orders"}`}>{newOrderCount > 99 ? "99+" : quantityFormatter.format(newOrderCount)}</span>
+          {newOrderCount > 0 && <span className="sales-orders-count has-new-orders" aria-live="polite" aria-label={`${newOrderCount} new customer ${newOrderCount === 1 ? "order" : "orders"}`}>{newOrderCount > 99 ? "99+" : quantityFormatter.format(newOrderCount)}</span>}
         </button>
       </nav>
       {!embedded && <div className="sales-header-right">{showAdminReturn && <Link className="sales-admin-return" href="/admin"><span aria-hidden="true">←</span> Admin dashboard</Link>}<span className="sales-online-indicator"><i />{readOnly ? "Admin monitor" : "Sales desk"}</span><span className="sales-user">{readOnly ? "Read-only" : username}</span>{!readOnly && <button type="button" className="sales-sign-out" onClick={signOut}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg><span>Sign out</span></button>}</div>}
