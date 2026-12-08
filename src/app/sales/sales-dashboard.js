@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandWordmark from "../components/brand-wordmark";
-import { ORDER_STATUSES, getOrderStatusLabel } from "../../lib/order-status";
-import { getPaymentStatusLabel } from "../../lib/payment-status";
+import { subscribeToCustomerOrderUpdates } from "../../lib/customer-order-updates";
+import { ORDER_STATUSES, getOrderCardStatusLabel } from "../../lib/order-status";
 import { getPriceForProductSize, getProductSizePrices } from "../../lib/products";
 
 const money = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", minimumFractionDigits: 2 });
@@ -34,13 +34,11 @@ function formatOrderTime(value) {
 }
 
 function OnlineOrderCard({ order }) {
-  const statusLabel = getOrderStatusLabel(order.status);
-
   return <details className="sales-order-card">
     <summary className="sales-order-card-summary">
       <header className="sales-order-card-heading">
         <div><span className="sales-order-number">Order #{order.id.slice(0, 8).toUpperCase()}</span><time dateTime={order.created_at}>{formatOrderTime(order.created_at)}</time></div>
-        <span className={`sales-order-status sales-order-status-${ORDER_STATUSES.has(order.status) ? order.status : "other"}`}>{statusLabel}</span>
+        <span className={`sales-order-status sales-order-status-${ORDER_STATUSES.has(order.status) ? order.status : "other"}`}>Status: {getOrderCardStatusLabel(order.status)}</span>
       </header>
       <div className="sales-order-card-preview">
         <strong>{order.customer_name}</strong>
@@ -56,7 +54,6 @@ function OnlineOrderCard({ order }) {
         <span>{orderPaymentLabels[order.payment_method] || order.payment_method.replaceAll("_", " ")}</span>
         <div><small>Order total</small><strong>{money.format(order.total)}</strong></div>
       </div>
-      <p className="sales-order-payment-status">Payment status: <strong>{getPaymentStatusLabel(order.payment_status)}</strong></p>
       <details className="sales-order-delivery">
         <summary>Delivery details</summary>
         <address>{order.shipping_address}</address>
@@ -156,6 +153,7 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
     const refresh = async () => {
       if (active && document.visibilityState === "visible") await refreshDashboard();
     };
+    const unsubscribeFromOrderUpdates = subscribeToCustomerOrderUpdates(refresh);
     void refresh();
     const interval = window.setInterval(refresh, DASHBOARD_REFRESH_INTERVAL_MS);
     window.addEventListener("focus", refresh);
@@ -163,6 +161,7 @@ export default function SalesDashboard({ username, showAdminReturn = false, read
     return () => {
       active = false;
       window.clearInterval(interval);
+      unsubscribeFromOrderUpdates();
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };

@@ -16,8 +16,7 @@ import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import BrandWordmark from "./brand-wordmark";
 import { requestCustomerPasswordReset, resetCustomerPassword, signInCustomer, signOutCustomer, signUpCustomer, startCustomerVerification, verifyCustomerContact } from "../../lib/customer-auth-client";
 import { subscribeToCustomerOrderUpdates } from "../../lib/customer-order-updates";
-import { getOrderStatusLabel } from "../../lib/order-status";
-import { getPaymentStatusLabel } from "../../lib/payment-status";
+import { getOrderCardStatusLabel } from "../../lib/order-status";
 import { whatsappHref } from "../../lib/contact";
 
 const accountSections = [
@@ -485,13 +484,12 @@ export default function CustomerAccount({ session, authChecked, onSignInSuccess,
               <b>{new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(Number(order.total))}</b>
               <div>
                 <span className="customer-order-date"><span>Placed</span><time dateTime={order.created_at}>{formatDate(order.created_at)}</time></span>
-                <strong>{getOrderStatusLabel(order.status)}</strong>
+                <strong>Status: {getOrderCardStatusLabel(order.status)}</strong>
                 <span className="customer-order-toggle">Order details</span>
               </div>
             </summary>
             <div className="customer-order-details">
               <ul>{order.items.map((item) => <li key={`${order.id}-${item.product_id}`}>{item.name} × {item.quantity}</li>)}</ul>
-              <p className="customer-order-payment">Payment status: {getPaymentStatusLabel(order.payment_status)}</p>
               {order.payment_status === "pending" && order.payment_method === "momo" && <p className="customer-order-payment">Call 0242010140 to complete your Mobile Money payment.</p>}
             </div>
           </details>)}

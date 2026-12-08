@@ -8,6 +8,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import VisibilityIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { defaultProductCaution, defaultProductUsage, getProductSizePlaceholder, mergeProductCategories, productCategories } from "../../lib/catalog";
+import { notifyCustomerOrderUpdate } from "../../lib/customer-order-updates";
 import { notifyProductCatalogUpdate, subscribeToProductCatalogUpdates } from "../../lib/product-catalog-updates";
 import { ORDER_STATUS_OPTIONS, getOrderStatusLabel } from "../../lib/order-status";
 import { MAX_PRODUCT_PRICE } from "../../lib/products";
@@ -458,6 +459,7 @@ export default function AdminDashboard({ username }) {
       if (!savedOrder || savedOrder.id !== order.id) throw new Error("The updated order response is invalid.");
       setOrders((current) => current.map((item) => item.id === savedOrder.id ? savedOrder : item));
       setOrdersNotice(`Order #${order.id.slice(0, 8).toUpperCase()} fulfillment status updated to ${getOrderStatusLabel(savedOrder.status)}.`);
+      notifyCustomerOrderUpdate();
     } catch (error) {
       setOrdersError(error.message || "Could not update the order status.");
     } finally {
@@ -661,7 +663,6 @@ export default function AdminDashboard({ username }) {
             <summary className="admin-order-card-summary">
               <header className="admin-order-card-heading">
                 <div><strong>Order #{order.id.slice(0, 8).toUpperCase()}</strong><time dateTime={order.created_at}>{new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(order.created_at))}</time></div>
-                <span className={`admin-order-status admin-order-status-${order.status}`}>{getOrderStatusLabel(order.status)}</span>
               </header>
               <div className="admin-order-card-preview">
                 <strong>{order.customer_name}</strong>

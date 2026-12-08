@@ -55,7 +55,6 @@ export async function GET() {
       }),
       prisma.salesTransaction.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
       prisma.order.findMany({
-        where: { status: { not: "awaiting_payment" } },
         orderBy: { createdAt: "desc" },
         select: {
           id: true,

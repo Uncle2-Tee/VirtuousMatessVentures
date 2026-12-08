@@ -15,3 +15,7 @@ const orderStatusLabels = Object.fromEntries(ORDER_STATUS_OPTIONS.map(({ value, 
 export function getOrderStatusLabel(status) {
   return orderStatusLabels[status] || status.replaceAll("_", " ");
 }
+
+export function getOrderCardStatusLabel(status) {
+  return getOrderStatusLabel(status === "awaiting_momo_payment" ? "awaiting_payment" : status);
+}

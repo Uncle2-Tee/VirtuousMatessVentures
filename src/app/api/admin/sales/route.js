@@ -30,7 +30,6 @@ export async function GET() {
         select: { id: true, name: true, category: true, size: true, sizePrices: true, price: true, stockQuantity: true, image: true },
       }),
       prisma.order.findMany({
-        where: { status: { not: "awaiting_payment" } },
         orderBy: { createdAt: "desc" },
         select: {
           id: true,

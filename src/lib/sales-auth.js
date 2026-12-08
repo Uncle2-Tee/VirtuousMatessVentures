@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { hashPassword, verifyPassword } from "./customer-auth";
+import { withDatabaseRetry } from "./database-retry";
 import { prisma } from "./prisma";
 
 export const SALES_SESSION_COOKIE = "sabbybestcollection_sales_session";
@@ -19,14 +20,14 @@ function signaturesMatch(expected, received) {
 
 async function findStoredSalesCredential(includePasswordHash = false) {
   if (!process.env.DATABASE_URL) return null;
-  return prisma.salesCredential.findUnique({
+  return withDatabaseRetry(() => prisma.salesCredential.findUnique({
     where: { id: SALES_CREDENTIAL_ID },
     select: {
       username: true,
       sessionVersion: true,
       ...(includePasswordHash ? { passwordHash: true } : {}),
     },
-  });
+  }));
 }
 
 export async function getSalesLoginSettings() {
